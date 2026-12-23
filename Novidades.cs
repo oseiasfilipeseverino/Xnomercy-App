@@ -16,6 +16,22 @@ public static class Novidades
 {
     public static readonly (string Versao, string[] Itens)[] Notas =
     {
+        // RASCUNHO, ainda não publicada. Se ela sair com outro número, troque aqui também.
+        ("1.1.15", new[]
+        {
+            "Os seus dados (baús, mapas, lutas e sessões) agora ficam fora da pasta de instalação. A partir desta versão, reinstalar por cima não apaga nada, e desinstalar apaga só o login.",
+            "Quem ainda está na 1.1.14 ou anterior deve atualizar pelo próprio app: desinstalar ou instalar por cima pode apagar os dados.",
+            "O app não pede mais administrador ao abrir. Só pede ao iniciar a captura, quando precisa (por exemplo, num PC sem o Npcap). Se você recusar, ele continua aberto e diz o que fazer.",
+            "ExitLag: com o Npcap instalado, pode deixar ligado. O app mandava desligar em qualquer caso, e isso estava errado.",
+            "Com o menu recolhido, um botão embaixo mostra se a captura está ligada, pausada ou parada. Um clique nele liga ou pausa.",
+            "Fama, Coleta, Vendas e Mapas explicam o que fazer quando ainda não há nada para mostrar.",
+            "O app abre sem travar, e a janela cabe em tela de notebook.",
+            "Loot Log mais fácil de ler, e as cores do site em todas as telas. O aviso de versão nova agora é dourado.",
+            "Assim que você entra, o app esquece o login do Discord. Depois de 7 dias sem abrir, ou se você clicar em Sair, ele pede esse login de novo.",
+            "Quem ainda não é da guild consegue ler a página que explica como entrar.",
+            "Registro de energia: o app não manda mais de novo o que o site já recebeu. Se o site recusar o envio, o motivo fica na tela até você fechar.",
+            "\"Exportar sessão p/ análise\": saíram do arquivo os códigos que identificavam outros jogadores.",
+        }),
         ("1.1.14", new[]
         {
             "Menu recolhido mostra os ícones das abas: dá para trocar de aba sem abrir o menu (o nome aparece ao passar o mouse).",
@@ -158,40 +174,40 @@ public static class Novidades
         try { Directory.CreateDirectory(Path.GetDirectoryName(Arquivo)!); File.WriteAllText(Arquivo, atual); } catch { }
         if (pend.Count == 0) return;
 
-        var B = new System.Windows.Media.BrushConverter();
         var lista = new StackPanel { Margin = new Thickness(24, 20, 24, 12) };
         lista.Children.Add(new TextBlock
         {
             Text = "O que mudou", FontSize = 26, FontWeight = FontWeights.SemiBold,
-            Foreground = (System.Windows.Media.Brush)B.ConvertFrom("#C8963E")!, Margin = new Thickness(0, 0, 0, 12),
+            Foreground = Cores.Ouro, Margin = new Thickness(0, 0, 0, 12),
         });
         foreach (var (versao, itens) in pend)
         {
             lista.Children.Add(new TextBlock
             {
                 Text = $"Versão {versao}", FontSize = 14, FontWeight = FontWeights.Bold,
-                Foreground = (System.Windows.Media.Brush)B.ConvertFrom("#F0E6D3AE")!, Margin = new Thickness(0, 8, 0, 4),
+                Foreground = Cores.Texto, Margin = new Thickness(0, 8, 0, 4),
             });
             foreach (var i in itens)
                 lista.Children.Add(new TextBlock
                 {
                     Text = "•  " + i, TextWrapping = TextWrapping.Wrap, FontSize = 13, Margin = new Thickness(6, 2, 0, 2),
-                    Foreground = (System.Windows.Media.Brush)B.ConvertFrom("#C8E6D3AE")!,
+                    Foreground = Cores.Texto,
                 });
         }
         var ok = new Button
         {
             Content = "Entendi", Padding = new Thickness(22, 7, 22, 7), Margin = new Thickness(0, 16, 0, 0),
             HorizontalAlignment = HorizontalAlignment.Center, BorderThickness = new Thickness(0),
-            Background = (System.Windows.Media.Brush)B.ConvertFrom("#C8963E")!, Foreground = System.Windows.Media.Brushes.Black,
+            Background = Cores.Ouro, Foreground = Cores.Abismo,
             FontWeight = FontWeights.Bold,
         };
         lista.Children.Add(ok);
         var janela = new Window
         {
-            Title = "O que mudou no app", Width = 620, SizeToContent = SizeToContent.Height, MaxHeight = 700,
+            Title = "O que mudou no app", Width = 620, SizeToContent = SizeToContent.Height,
+            MaxHeight = Math.Min(700, SystemParameters.WorkArea.Height),   // notebook com zoom: sobram uns 688
             Owner = dono, WindowStartupLocation = WindowStartupLocation.CenterOwner, ResizeMode = ResizeMode.NoResize,
-            Background = (System.Windows.Media.Brush)B.ConvertFrom("#191513")!,
+            Background = Cores.Fundo2,
             Content = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = lista },
         };
         ok.Click += (_, _) => janela.Close();

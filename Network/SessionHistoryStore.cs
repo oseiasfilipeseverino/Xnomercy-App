@@ -21,9 +21,8 @@ public sealed class SessionHistoryEntry
 /// <summary>
 /// Guarda um resumo (fama/prata/dano/itens de loot) toda vez que a captura é
 /// parada — pra o jogador conseguir olhar sessões passadas sem precisar ter
-/// anotado na hora. Só local, em JSON no %LocalAppData%\XnomercyApp\ (mesma
-/// pasta de errors.log/diag_consent.txt — ver App.xaml.cs/DiagReporter.cs),
-/// nada é enviado pro servidor.
+/// anotado na hora. Só local, em JSON na pasta de dados (PastaDados.cs), nada é
+/// enviado pro servidor.
 /// </summary>
 public static class SessionHistoryStore
 {

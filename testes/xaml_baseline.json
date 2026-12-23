@@ -3,13 +3,31 @@
   "handlers": [],
   "nomes": [
    "Box",
-   "Check"
+   "Caixa",
+   "Check",
+   "PART_Track",
+   "Pol",
+   "Realce"
+  ]
+ },
+ "EstadoVazio.xaml": {
+  "handlers": [
+   "BtnAjuda_Click",
+   "BtnIniciar_Click"
+  ],
+  "nomes": [
+   "BtnAjuda",
+   "BtnIniciar",
+   "Desenho",
+   "TxtFrase",
+   "TxtTitulo"
   ]
  },
  "MainWindow.xaml": {
   "handlers": [
    "BtnAdvancedMode_Click",
    "BtnBauEsquecer_Click",
+   "BtnCapturaRecolhida_Click",
    "BtnCaptureToggle_Click",
    "BtnClearMarked_Click",
    "BtnClearSessionHistory_Click",
@@ -51,6 +69,7 @@
    "Accent",
    "BgFill",
    "BtnAdvancedMode",
+   "BtnCapturaRecolhida",
    "BtnCaptureToggle",
    "BtnClearMarked",
    "BtnClearSessionHistory",
@@ -82,13 +101,16 @@
    "BtnVendasReset",
    "CaptureDot",
    "CaptureStateLabel",
+   "CheioMapas",
    "ChkGuildOnlyDamage",
    "ChkGuildOnlyLoot",
    "ChkHideMob",
    "ChkPartyOnlyDamage",
    "ChkPartyOnlyLoot",
    "ChkShowUnnamed",
+   "Disco",
    "EnergiaBanner",
+   "FormaCaptura",
    "ListBaus",
    "ListCleanLoot",
    "ListColeta",
@@ -131,6 +153,8 @@
    "Sidebar",
    "SidebarBottom",
    "SidebarCol",
+   "SidebarLinha",
+   "SidebarMarca",
    "SidebarTop",
    "TrayIcon",
    "TxtBausResumo",
@@ -168,6 +192,10 @@
    "TxtYellowFameTotal",
    "UpdateBanner",
    "UpdateBannerText",
+   "VazioColeta",
+   "VazioFama",
+   "VazioMapas",
+   "VazioVendas",
    "WebView",
    "bd"
   ]

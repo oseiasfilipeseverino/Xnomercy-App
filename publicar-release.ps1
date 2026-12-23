@@ -11,7 +11,7 @@
 #
 # A checagem de tamanho no meio existe por um motivo: sem --self-contained o
 # dotnet gera um build que depende do .NET instalado na maquina. Ele compila,
-# empacota e sobe sem erro nenhum — e o pacote sai com ~3 MB em vez de ~70 MB.
+# empacota e sobe sem erro nenhum — e o pacote sai com ~3 MB em vez de ~77 MB.
 # Quem atualizasse ficaria com um app que nao abre. Por isso o script para
 # sozinho se a pasta publicada vier pequena demais.
 
@@ -38,8 +38,27 @@ $rel  = Join-Path $proj 'Releases'
 $repo = 'https://github.com/oseiasfilipeseverino/Xnomercy-App'
 $vpk  = Join-Path $env:USERPROFILE '.dotnet\tools\vpk.exe'
 
-if (-not (Test-Path $vpk)) {
-    throw "vpk nao encontrado em $vpk. Instale com: dotnet tool install -g vpk"
+# O que tem que estar instalado, conferido junto e antes de tudo, pra dizer de uma vez o que
+# falta. SDK: o app e .NET 10, e o 8 nem compila. vpk: a mesma versao do Velopack que vai
+# dentro do app, porque um monta o pacote e o outro o le no PC da guild.
+$falta = @()
+$sdk = "$(if (Get-Command dotnet -ErrorAction SilentlyContinue) { dotnet --version })"
+if ($sdk -notmatch '^\d\d\.') {   # 10 ou mais novo: o 8 e o 9 tem um digito so
+    $falta += "  SDK do .NET 10 (neste PC: $(if ($sdk) { $sdk } else { 'nenhum' }))",
+              '     Baixe dotnet-sdk-10.0.405-win-x64.exe, ou um 10 mais novo: https://dotnet.microsoft.com/download/dotnet/10.0',
+              '     Instale e abra outra janela do PowerShell.'
+}
+$velopack = ([xml](Get-Content (Join-Path $proj 'XnomercyApp.csproj') -Raw -Encoding UTF8)).SelectSingleNode("//PackageReference[@Include='Velopack']").Version
+$doVpk = "$(if (Test-Path $vpk) { (Get-Item $vpk).VersionInfo.ProductVersion -replace '\+.*' })"
+if ($doVpk -ne $velopack) {
+    $falta += "  vpk $velopack, a mesma versao do Velopack do app (neste PC: $(if ($doVpk) { $doVpk } else { 'nenhum' }))",
+              "     Rode: dotnet tool update -g vpk --version $velopack --allow-downgrade"
+}
+if ($falta) {
+    # Sem throw: ele repete a mensagem com as linhas cortadas, e aqui ha comando pra copiar.
+    Write-Host "`nParei antes de comecar. Falta instalar, nesta ordem:" -ForegroundColor Red
+    $falta | ForEach-Object { Write-Host $_ }
+    exit 1
 }
 
 # A janela "O que mudou" (Novidades.cs) precisa da nota desta versao — sem ela a
@@ -74,19 +93,24 @@ if (-not (Test-Path $exe)) { throw "XnomercyApp.exe nao foi gerado em $pub" }
 Write-Host "  ok: runtime embutido e exe no lugar" -ForegroundColor Green
 
 Write-Host "`n=== 3/4  Empacotando com Velopack ===" -ForegroundColor Cyan
+# --runtime: sem ele o vpk poe o Update.exe de 32 bits num app que so existe em 64.
 & $vpk pack --packId XnomercyApp --packVersion $Versao --packDir $pub `
-    --mainExe XnomercyApp.exe --outputDir $rel
+    --mainExe XnomercyApp.exe --runtime win-x64 --outputDir $rel
 if ($LASTEXITCODE -ne 0) { throw 'falhou no vpk pack' }
 
 $full = Join-Path $rel "XnomercyApp-$Versao-full.nupkg"
 $fullMb = [math]::Round(((Get-Item $full).Length / 1MB), 1)
 Write-Host "  pacote completo: $fullMb MB"
 if ($fullMb -lt 50) { throw "pacote de $fullMb MB — pequeno demais. Nao publique." }
-Write-Host "  ok: tamanho compativel com as releases anteriores (~70 MB)" -ForegroundColor Green
+Write-Host "  ok: tamanho compativel com o .NET 10 embutido (~77 MB)" -ForegroundColor Green
 
 if ($SoGerar) {
     Write-Host "`nPacote pronto em $rel (nao publicado, -SoGerar)." -ForegroundColor Yellow
-    Write-Host "Teste o Setup.exe antes de publicar."
+    # O Setup.exe por cima de um app instalado troca a pasta dele INTEIRA. Desde a 1.1.15
+    # os dados moram em outra (%LocalAppData%\XnomercyApp-dados) e nao sao tocados. Quem
+    # esta na 1.1.14 ou anterior ainda os tem na pasta que e trocada: o app novo os traz
+    # durante a instalacao (Network\MudancaDosDados.cs), sem o login e com prazo.
+    Write-Host "Teste o Setup.exe antes de publicar, de preferencia num PC SEM o app. Por cima da 1.1.14 ou anterior, copie antes a pasta de dados: ela e trocada, e o app tem uma chance so de salvar os dados." -ForegroundColor Yellow
     exit 0
 }
 

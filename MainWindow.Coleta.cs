@@ -45,12 +45,9 @@ public partial class MainWindow
             Total = Num(l.Total),
             Icone = IconUrl(l.Item),
         }).ToList();
+        VazioColeta.Visibility = linhas.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        TxtColetaInicio.Visibility = BtnColetaReset.Visibility = linhas.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    private void BtnColetaReset_Click(object sender, RoutedEventArgs e)
-    {
-        _gatherTracker.Reset();
-        TxtColetaInicio.Text = "Comece a coletar com a captura ligada — cada recurso que você pegar aparece aqui.";
-        RefreshColeta();
-    }
+    private void BtnColetaReset_Click(object sender, RoutedEventArgs e) { _gatherTracker.Reset(); RefreshColeta(); }
 }

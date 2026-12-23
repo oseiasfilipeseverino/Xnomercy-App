@@ -4,11 +4,13 @@
              xmlns:local="clr-namespace:XnomercyApp"
              StartupUri="MainWindow.xaml">
     <Application.Resources>
-        <!-- Identidade visual de 14/11/2026 (Identidade Visual XnoMercy/LEIA-ME), a mesma
-             do site (pg_base.html :root). Preto Abismo #0A0707, Vermelho Cobra #D7261E,
-             Ouro da Guarda #C8963E, Vermelho Escudo #8E0E10, Creme do Letreiro #E6D3AE.
-             As superfícies clareiam com o CREME (quente), não com branco: bg2/bg3/bg4
-             são as mesmas misturas do site (93/88/83% do fundo). Texto é creme com alfa.
+    <ResourceDictionary>
+        <ResourceDictionary.MergedDictionaries>
+            <ResourceDictionary Source="pack://application:,,,/XnomercyApp;component/Cores.xaml"/>
+        </ResourceDictionary.MergedDictionaries>
+
+        <!-- Identidade visual de 14/11/2026 (Identidade Visual XnoMercy/DESIGN.md), a mesma do
+             site. As cores moram todas no Cores.xaml.
 
              Fontes do kit: Oswald Bold (títulos), Barlow (texto), Barlow Condensed Bold
              (rótulos em maiúsculas). O "XnomercyApp;component" no caminho faz a fonte
@@ -17,20 +19,6 @@
         <FontFamily x:Key="FontHead">pack://application:,,,/XnomercyApp;component/Fonts/#Oswald</FontFamily>
         <FontFamily x:Key="FontBody">pack://application:,,,/XnomercyApp;component/Fonts/#Barlow</FontFamily>
         <FontFamily x:Key="FontLabel">pack://application:,,,/XnomercyApp;component/Fonts/#Barlow Condensed</FontFamily>
-
-        <Color x:Key="CorFundo">#0A0707</Color>
-        <SolidColorBrush x:Key="Fundo" Color="#0A0707"/>
-        <SolidColorBrush x:Key="Fundo2" Color="#191513"/>
-        <SolidColorBrush x:Key="Fundo3" Color="#241F1B"/>
-        <SolidColorBrush x:Key="Fundo4" Color="#2F2A23"/>
-        <SolidColorBrush x:Key="Borda" Color="#322C25"/>
-        <SolidColorBrush x:Key="Ouro" Color="#C8963E"/>
-        <SolidColorBrush x:Key="Ouro2" Color="#D2A961"/>
-        <SolidColorBrush x:Key="Vermelho" Color="#D7261E"/>
-        <SolidColorBrush x:Key="VermelhoTexto" Color="#E77D78"/>
-        <SolidColorBrush x:Key="Escudo" Color="#8E0E10"/>
-        <SolidColorBrush x:Key="Texto" Color="#F0E6D3AE"/>
-        <SolidColorBrush x:Key="Texto2" Color="#ADE6D3AE"/>
 
         <!-- Fundo granulado do kit (textura-fundo-granulado.png, recomprimida em JPG):
              a mesma pele do site, no lugar da cota de malha de 15/10. 1024 px desenhados
@@ -46,7 +34,7 @@
             <Setter Property="Control.Template">
                 <Setter.Value>
                     <ControlTemplate>
-                        <Rectangle Margin="-2" RadiusX="5" RadiusY="5" Stroke="#C8963E" StrokeThickness="1.5" SnapsToDevicePixels="True"/>
+                        <Rectangle Margin="-2" RadiusX="5" RadiusY="5" Stroke="{StaticResource Ouro}" StrokeThickness="1.5" SnapsToDevicePixels="True"/>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
@@ -57,8 +45,8 @@
              e o desabilitado ficava cinza-claro. Fundo e cor do texto continuam vindo de
              cada botão (Background/Foreground); aqui só entra a forma e os estados. -->
         <Style TargetType="Button">
-            <Setter Property="Background" Value="#2F2A23"/>
-            <Setter Property="Foreground" Value="#F0E6D3AE"/>
+            <Setter Property="Background" Value="{StaticResource Fundo4}"/>
+            <Setter Property="Foreground" Value="{StaticResource Texto}"/>
             <Setter Property="BorderBrush" Value="Transparent"/>
             <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="Padding" Value="12,6"/>
@@ -70,7 +58,7 @@
                         <Grid SnapsToDevicePixels="True">
                             <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
                                     BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="4"/>
-                            <Border x:Name="Realce" Background="#E6D3AE" Opacity="0" CornerRadius="4"/>
+                            <Border x:Name="Realce" Background="{StaticResource Creme}" Opacity="0" CornerRadius="4"/>
                             <ContentPresenter Margin="{TemplateBinding Padding}" RecognizesAccessKey="True"
                                               HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                                               VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
@@ -91,11 +79,25 @@
             </Setter>
         </Style>
 
+        <!-- Botão principal do kit: ouro com texto preto, letra de rótulo, tamanho de dedo.
+             É o "próximo passo" da aba vazia e da tela de bloqueio. -->
+        <Style x:Key="BotaoOuro" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Background" Value="{StaticResource Ouro}"/>
+            <Setter Property="Foreground" Value="{StaticResource Abismo}"/>
+            <Setter Property="FontFamily" Value="{StaticResource FontLabel}"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="FontSize" Value="15"/>
+            <Setter Property="MinHeight" Value="44"/>
+            <Setter Property="Padding" Value="22,0"/>
+            <Setter Property="HorizontalAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+        </Style>
+
         <!-- Mesmo desenho pro botão de liga/desliga ("Modo avançado"): ligado = borda
              e texto em ouro, pra dar pra ver o estado sem abrir nada. -->
         <Style TargetType="ToggleButton">
-            <Setter Property="Background" Value="#2F2A23"/>
-            <Setter Property="Foreground" Value="#F0E6D3AE"/>
+            <Setter Property="Background" Value="{StaticResource Fundo4}"/>
+            <Setter Property="Foreground" Value="{StaticResource Texto}"/>
             <Setter Property="BorderBrush" Value="Transparent"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="Padding" Value="12,6"/>
@@ -107,7 +109,7 @@
                         <Grid SnapsToDevicePixels="True">
                             <Border x:Name="Caixa" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
                                     BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="4"/>
-                            <Border x:Name="Realce" Background="#E6D3AE" Opacity="0" CornerRadius="4"/>
+                            <Border x:Name="Realce" Background="{StaticResource Creme}" Opacity="0" CornerRadius="4"/>
                             <ContentPresenter Margin="{TemplateBinding Padding}" RecognizesAccessKey="True"
                                               HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                                               VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
@@ -117,9 +119,9 @@
                                 <Setter TargetName="Realce" Property="Opacity" Value=".08"/>
                             </Trigger>
                             <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="Caixa" Property="BorderBrush" Value="#C8963E"/>
-                                <Setter TargetName="Caixa" Property="Background" Value="#271D0F"/>
-                                <Setter Property="Foreground" Value="#D2A961"/>
+                                <Setter TargetName="Caixa" Property="BorderBrush" Value="{StaticResource Ouro}"/>
+                                <Setter TargetName="Caixa" Property="Background" Value="{StaticResource OuroFundo}"/>
+                                <Setter Property="Foreground" Value="{StaticResource OuroClaro}"/>
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
                                 <Setter Property="Opacity" Value=".45"/>
@@ -136,13 +138,13 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Thumb">
-                        <Border x:Name="Pol" Background="#3A342C" CornerRadius="4" Margin="2"/>
+                        <Border x:Name="Pol" Background="{StaticResource BordaForte}" CornerRadius="4" Margin="2"/>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Pol" Property="Background" Value="#5A4F40"/>
+                                <Setter TargetName="Pol" Property="Background" Value="{StaticResource CampoBorda}"/>
                             </Trigger>
                             <Trigger Property="IsDragging" Value="True">
-                                <Setter TargetName="Pol" Property="Background" Value="#C8963E"/>
+                                <Setter TargetName="Pol" Property="Background" Value="{StaticResource Ouro}"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -166,7 +168,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ScrollBar">
-                        <Border Background="#14100E">
+                        <Border Background="{StaticResource Fundo2}">
                             <Track x:Name="PART_Track" IsDirectionReversed="True">
                                 <Track.DecreaseRepeatButton>
                                     <RepeatButton Style="{StaticResource TrilhoRolagem}" Command="ScrollBar.PageUpCommand"/>
@@ -191,7 +193,7 @@
                     <Setter Property="Template">
                         <Setter.Value>
                             <ControlTemplate TargetType="ScrollBar">
-                                <Border Background="#14100E">
+                                <Border Background="{StaticResource Fundo2}">
                                     <Track x:Name="PART_Track" IsDirectionReversed="False">
                                         <Track.DecreaseRepeatButton>
                                             <RepeatButton Style="{StaticResource TrilhoRolagem}" Command="ScrollBar.PageLeftCommand"/>
@@ -215,13 +217,13 @@
              rótulo do kit = Barlow Condensed Bold em ouro. Sem este estilo vinha o tema
              branco do Windows. TargetType sem x:Key = vale pra TODO GridViewColumnHeader. -->
         <Style TargetType="GridViewColumnHeader">
-            <Setter Property="Background" Value="#241F1B"/>
-            <Setter Property="Foreground" Value="#C8963E"/>
+            <Setter Property="Background" Value="{StaticResource Fundo3}"/>
+            <Setter Property="Foreground" Value="{StaticResource Ouro}"/>
             <Setter Property="FontFamily" Value="{StaticResource FontLabel}"/>
             <Setter Property="FontWeight" Value="Bold"/>
             <Setter Property="FontSize" Value="13"/>
             <Setter Property="Padding" Value="10,8"/>
-            <Setter Property="BorderBrush" Value="#322C25"/>
+            <Setter Property="BorderBrush" Value="{StaticResource Borda}"/>
             <Setter Property="BorderThickness" Value="0,0,1,1"/>
             <Setter Property="HorizontalContentAlignment" Value="Left"/>
             <Setter Property="Template">
@@ -239,27 +241,27 @@
             </Setter>
         </Style>
 
-        <!-- Linhas do ListView: fundo transparente, realce quente no mouse e ouro
-             apagado na seleção (sem isso a seleção do Windows vinha azul). -->
+        <!-- Linhas do ListView: fundo transparente, realce quente no mouse e um tom acima
+             na seleção (sem isso a seleção do Windows vinha azul). -->
         <Style TargetType="ListViewItem">
             <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="Foreground" Value="#F0E6D3AE"/>
+            <Setter Property="Foreground" Value="{StaticResource Texto}"/>
             <Setter Property="Padding" Value="4,3"/>
             <Setter Property="BorderThickness" Value="0"/>
             <Style.Triggers>
                 <Trigger Property="IsMouseOver" Value="True">
-                    <Setter Property="Background" Value="#241F1B"/>
+                    <Setter Property="Background" Value="{StaticResource Fundo3}"/>
                 </Trigger>
                 <Trigger Property="IsSelected" Value="True">
-                    <Setter Property="Background" Value="#3A2B15"/>
+                    <Setter Property="Background" Value="{StaticResource Fundo4}"/>
                 </Trigger>
             </Style.Triggers>
         </Style>
 
-        <!-- Checkbox dos filtros (Loot Log, Medidor de Dano): caixa escura com borda
-             creme apagada, marca em ouro quando ligada. -->
+        <!-- Checkbox dos filtros (Loot Log, Medidor de Dano): caixa escura com o contorno
+             de controle do kit, marca em ouro quando ligada. -->
         <Style TargetType="CheckBox">
-            <Setter Property="Foreground" Value="#F0E6D3AE"/>
+            <Setter Property="Foreground" Value="{StaticResource Texto}"/>
             <Setter Property="FontSize" Value="12"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="FocusVisualStyle" Value="{StaticResource FocoTeclado}"/>
@@ -268,9 +270,9 @@
                     <ControlTemplate TargetType="CheckBox">
                         <StackPanel Orientation="Horizontal" Background="Transparent">
                             <Border x:Name="Box" Width="16" Height="16" CornerRadius="3"
-                                    Background="#241F1B" BorderBrush="#6BE6D3AE" BorderThickness="1"
+                                    Background="{StaticResource Fundo3}" BorderBrush="{StaticResource CampoBorda}" BorderThickness="1"
                                     VerticalAlignment="Center">
-                                <Path x:Name="Check" Data="M2,7 L6,11 L13,3" Stroke="#C8963E" StrokeThickness="2"
+                                <Path x:Name="Check" Data="M2,7 L6,11 L13,3" Stroke="{StaticResource Ouro}" StrokeThickness="2"
                                       StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
                                       Visibility="Collapsed"/>
                             </Border>
@@ -279,15 +281,16 @@
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsChecked" Value="True">
                                 <Setter TargetName="Check" Property="Visibility" Value="Visible"/>
-                                <Setter TargetName="Box" Property="BorderBrush" Value="#C8963E"/>
+                                <Setter TargetName="Box" Property="BorderBrush" Value="{StaticResource Ouro}"/>
                             </Trigger>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Box" Property="BorderBrush" Value="#C8963E"/>
+                                <Setter TargetName="Box" Property="BorderBrush" Value="{StaticResource Ouro}"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
         </Style>
+    </ResourceDictionary>
     </Application.Resources>
 </Application>

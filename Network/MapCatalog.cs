@@ -22,7 +22,10 @@ public static class MapCatalog
 
     private static string CachePath => System.IO.Path.Combine(XnomercyApp.Network.PastaDados.Raiz, "world_cache.json");
 
-    public static async Task EnsureLoadedAsync()
+    // Task.Run: fora da thread da janela, como os outros catálogos (ver ItemCatalog).
+    public static Task EnsureLoadedAsync() => Task.Run(CarregarAsync);
+
+    private static async Task CarregarAsync()
     {
         if (!_nomes.IsEmpty || Interlocked.CompareExchange(ref _carregando, 1, 0) != 0) return;
         try

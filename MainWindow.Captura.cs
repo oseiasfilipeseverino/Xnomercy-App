@@ -9,6 +9,24 @@ using XnomercyApp.Network;
 namespace XnomercyApp;
 
 /// <summary>
+/// O que ligar a captura usa de fora do app: a placa de rede, a permissão do Windows e
+/// as janelas de aviso. Num lugar só pra o teste trocar tudo, sem abrir rede, sem pedir
+/// administrador e sem pôr janela na tela (testes/harness_elevacao).
+/// </summary>
+public sealed class ForaDaCaptura
+{
+    public required Func<bool> ComNpcap { get; set; }
+    public required Func<bool> SemNpcap { get; set; }
+    public required Action Sair { get; set; }
+    public Func<bool> EhAdministrador { get; set; } = Elevacao.EhAdministrador;
+    public Func<Elevacao.Resultado> ReabrirComoAdministrador { get; set; } = () => Elevacao.Reabrir();
+    public Func<string, string, bool> Perguntar { get; set; } = (titulo, texto) =>
+        MessageBox.Show(texto, titulo, MessageBoxButton.YesNo, MessageBoxImage.Warning) == MessageBoxResult.Yes;
+    public Action<string, string> Avisar { get; set; } = (titulo, texto) =>
+        MessageBox.Show(texto, titulo, MessageBoxButton.OK, MessageBoxImage.Warning);
+}
+
+/// <summary>
 /// Captura de pacotes: ligar/desligar, pausar, o funil dos eventos do Photon
 /// e os diagnosticos.
 ///
@@ -59,7 +77,7 @@ public partial class MainWindow
                 Width = 760,
                 Height = 560,
                 Owner = this,
-                Background = (System.Windows.Media.Brush)new System.Windows.Media.BrushConverter().ConvertFrom("#191513")!,
+                Background = Cores.Fundo2,
                 Content = new ScrollViewer
                 {
                     VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
@@ -71,7 +89,7 @@ public partial class MainWindow
                         FontFamily = new System.Windows.Media.FontFamily("Consolas"),
                         FontSize = 12,
                         Background = System.Windows.Media.Brushes.Transparent,
-                        Foreground = System.Windows.Media.Brushes.White,
+                        Foreground = Cores.Texto,
                         BorderThickness = new Thickness(0),
                         Padding = new Thickness(14),
                     }
@@ -107,7 +125,7 @@ public partial class MainWindow
             Width = 760,
             Height = 560,
             Owner = this,
-            Background = B("#191513"),
+            Background = Cores.Fundo2,
             Content = MontarConteudoSaude(lista),
         };
 
@@ -119,24 +137,24 @@ public partial class MainWindow
                 Text = _capturing
                     ? (_paused ? "Captura PAUSADA — nada é contado até despausar." : "Captura ligada. Cada linha diz quando o app reconheceu aquela parte pela última vez.")
                     : "Captura parada — ligue a captura para ver os eventos chegando.",
-                Foreground = B("#F0E6D3AE"), FontSize = 13, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 6),
+                Foreground = Cores.Texto, FontSize = 13, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 6),
             });
             lista.Children.Add(new TextBlock
             {
                 Text = $"Numeração de eventos: SAT {EventOffset.Delta:+0;-0;0} " +
                        (EventOffset.ConfirmadoEm is DateTime c ? $"(conferida no jogo às {c:HH:mm})" : "(ainda não conferida nesta sessão)"),
-                Foreground = B("#ADE6D3AE"), FontSize = 12, Margin = new Thickness(0, 0, 0, 14),
+                Foreground = Cores.Texto2, FontSize = 12, Margin = new Thickness(0, 0, 0, 14),
             });
             foreach (var l in CaptureHealth.Linhas())
             {
                 var linha = new Grid { Margin = new Thickness(0, 0, 0, 8) };
                 linha.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(170) });
                 linha.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-                var nome = new TextBlock { Text = l.Recurso, Foreground = B("#C8963E"), FontWeight = FontWeights.SemiBold, FontSize = 14 };
+                var nome = new TextBlock { Text = l.Recurso, Foreground = Cores.Ouro, FontWeight = FontWeights.SemiBold, FontSize = 14 };
                 var sit = new TextBlock
                 {
                     Text = l.Situacao, TextWrapping = TextWrapping.Wrap, FontSize = 13,
-                    Foreground = l.Alerta ? B("#E77D78") : l.UltimoUtc != null || l.Vistos > 0 ? B("#86efac") : B("#ADE6D3AE"),
+                    Foreground = l.Alerta ? Cores.VermelhoTexto : l.UltimoUtc != null || l.Vistos > 0 ? Cores.SucessoTexto : Cores.Texto2,
                 };
                 Grid.SetColumn(sit, 1);
                 linha.Children.Add(nome);
@@ -164,12 +182,12 @@ public partial class MainWindow
         {
             Text = "Usa ExitLag, VPN ou acelerador e quase nada aparece? Pare a captura, deixe o Albion aberto e em jogo " +
                    "(com o acelerador LIGADO) e rode o diagnóstico. Ele salva o net_diag.txt pra liderança analisar.",
-            Foreground = B("#ADE6D3AE"), FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8),
+            Foreground = Cores.Texto2, FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8),
         });
         var botao = new Button
         {
             Content = "Diagnóstico de rede (ExitLag / VPN)", Padding = new Thickness(14, 6, 14, 6),
-            HorizontalAlignment = HorizontalAlignment.Left, Background = B("#2F2A23"), Foreground = B("#C8963E"),
+            HorizontalAlignment = HorizontalAlignment.Left, Background = Cores.Fundo4, Foreground = Cores.Ouro,
             BorderThickness = new Thickness(0), Cursor = System.Windows.Input.Cursors.Hand,
         };
         botao.Click += (s, e) => BtnNetDiag_Click(s, e);
@@ -258,16 +276,14 @@ public partial class MainWindow
         BtnCaptureToggle.Content = "Iniciar captura";
         _capturing = false;
 
-        var r = MessageBox.Show(
+        bool baixar = _fora.Perguntar("Npcap não encontrado",
             "A captura precisa do Npcap, que não está instalado nesta máquina.\n\n" +
             "Baixe em npcap.com e, durante a instalação, MARQUE a opção\n" +
             "\"Install Npcap in WinPcap API-compatible Mode\".\n\n" +
             "Sem essa opção ele instala mas o app continua não achando.\n\n" +
-            "Abrir a página de download agora?",
-            "Npcap não encontrado",
-            MessageBoxButton.YesNo, MessageBoxImage.Warning);
+            "Abrir a página de download agora?");
 
-        if (r != MessageBoxResult.Yes)
+        if (!baixar)
             return;
         try
         {
@@ -279,6 +295,49 @@ public partial class MainWindow
             // Sem navegador padrão configurado, por exemplo. O texto acima já
             // trouxe o endereço, então não vale insistir.
             System.Diagnostics.Debug.WriteLine($"[npcap] abrir download: {ex.Message}");
+        }
+    }
+
+    /// <summary>
+    /// A captura precisa de administrador e o app não está como administrador: explica,
+    /// pergunta e reabre. O pedido do Windows é o último passo — e se a pessoa clicar em
+    /// "Não" nele, o app continua aberto e diz o que fazer (UX-6: antes fechava calado).
+    /// </summary>
+    private void PedirAdministrador(bool semNpcap)
+    {
+        string motivo = semNpcap
+            ? "O Npcap não está instalado neste PC. Sem ele, o app só consegue ler o jogo como administrador, " +
+              "e só na conexão direta (com ExitLag não funciona)."
+            : "O Windows não deixou o app abrir a placa de rede. Como administrador costuma funcionar.";
+        bool reabrir = _fora.Perguntar("Permissão de administrador",
+            motivo + "\n\nAbrir o app como administrador agora? Ele fecha, abre de novo e já começa a capturar.\n" +
+            "Quando o Windows perguntar, clique em Sim.");
+        if (!reabrir)
+        {
+            TxtCaptureStatus.Text = "Captura parada: precisa de administrador" + (semNpcap ? " ou do Npcap." : ".");
+            if (semNpcap) AvisarNpcapFaltando();
+            return;
+        }
+
+        switch (_fora.ReabrirComoAdministrador())
+        {
+            case Elevacao.Resultado.Aberto:
+                _fora.Sair();
+                break;
+            case Elevacao.Resultado.Recusado:
+                TxtCaptureStatus.Text = "Captura parada: a permissão de administrador foi recusada.";
+                _fora.Avisar("A captura não começou",
+                    "A permissão de administrador foi recusada, e a captura precisa dela.\n\n" +
+                    "Para tentar de novo, clique em \"Iniciar captura\" e escolha Sim quando o Windows perguntar.\n" +
+                    "O resto do app continua funcionando.");
+                break;
+            default:
+                TxtCaptureStatus.Text = "Captura parada: o Windows não reabriu o app como administrador.";
+                _fora.Avisar("A captura não começou",
+                    "O Windows não conseguiu reabrir o app como administrador.\n\n" +
+                    "Feche o app (clique com o botão direito no ícone perto do relógio e escolha Sair). Depois clique com o " +
+                    "botão direito no atalho do XnoMercy e escolha \"Executar como administrador\".");
+                break;
         }
     }
 
@@ -300,7 +359,7 @@ public partial class MainWindow
             bool semNpcap = false;
             try
             {
-                _capturing = _capture.Start();
+                _capturing = _fora.ComNpcap();
             }
             catch (DllNotFoundException)
             {
@@ -311,9 +370,16 @@ public partial class MainWindow
                 // O SharpPcap às vezes embrulha a falha na inicialização do tipo.
                 semNpcap = true;
             }
+            // Sem administrador o Windows recusa o modo alternativo. Pede agora, só pra quem
+            // precisa — o app abre sem administrador (Elevacao.cs).
+            if (!_capturing && !_fora.EhAdministrador())
+            {
+                PedirAdministrador(semNpcap);
+                return;
+            }
             if (semNpcap)
             {
-                _capturing = _capture.StartSemNpcap();
+                _capturing = _fora.SemNpcap();
                 if (!_capturing)
                 {
                     AvisarNpcapFaltando();
@@ -358,28 +424,60 @@ public partial class MainWindow
         UpdateCaptureIndicator();
     }
 
-    // Indicador global de captura na sidebar (visível de qualquer aba)
+    // Menu recolhido: a bolinha faz o que a dica dela promete.
+    private void BtnCapturaRecolhida_Click(object sender, RoutedEventArgs e)
+    {
+        if (_capturing || _paused) BtnPauseToggle_Click(sender, e);
+        else BtnCaptureToggle_Click(sender, e);
+    }
+
+    // Indicador global de captura na sidebar (visível de qualquer aba): o texto com o menu
+    // aberto, a bolinha com ele recolhido.
     private void UpdateCaptureIndicator()
     {
-        string trayState;
-        if (_paused)
-        {
-            CaptureDot.Fill = B("#facc15");
-            CaptureStateLabel.Text = "Pausado";
-            CaptureStateLabel.Foreground = B("#facc15");
-            trayState = "Pausado";
-        }
-        else
-        {
-            CaptureDot.Fill = _capturing ? B("#22c55e") : B("#6BE6D3AE");
-            CaptureStateLabel.Text = _capturing ? "Capturando" : "Captura parada";
-            CaptureStateLabel.Foreground = _capturing ? B("#22c55e") : B("#ADE6D3AE");
-            trayState = _capturing ? "Capturando" : "Captura parada";
-        }
+        var (estado, cor, corTexto, forma, dica) =
+            _paused    ? ("Pausado",        Cores.OuroClaro, Cores.OuroClaro,    "FormaPausada", "Captura pausada · clique para continuar")
+          : _capturing ? ("Capturando",     Cores.Sucesso,   Cores.SucessoTexto, "FormaLigada",  "Captura ligada · clique para pausar")
+          :              ("Captura parada", Cores.Texto2,    Cores.Texto2,       "FormaParada",  "Captura parada · clique para ligar");
+        CaptureDot.Fill = BtnCapturaRecolhida.Foreground = cor;
+        CaptureStateLabel.Text = estado;
+        CaptureStateLabel.Foreground = corTexto;
+        FormaCaptura.Data = (System.Windows.Media.Geometry)FindResource(forma);
+        BtnCapturaRecolhida.ToolTip = dica;
+        System.Windows.Automation.AutomationProperties.SetName(BtnCapturaRecolhida, dica);
+        foreach (var vazio in new[] { VazioFama, VazioColeta, VazioVendas, VazioMapas }) vazio.Mostrar(_capturing, _paused);
         // Único jeito de saber o estado com a janela escondida (fechar pelo "X" só
         // esconde, não para a captura) era abrir a janela de novo — agora aparece
         // passando o mouse no ícone da bandeja, sem precisar reabrir nada.
-        TrayIcon.ToolTipText = $"XnoMercy — {trayState}";
+        TrayIcon.ToolTipText = $"XnoMercy — {estado}";
+    }
+
+    /// <summary>
+    /// Ligada, mas quase nada do jogo chega: o que dizer à pessoa, ou null se está tudo bem
+    /// (ou se ainda é cedo). O conselho depende do modo: com o Npcap o ExitLag funciona desde a
+    /// 1.1.10, e mandar desligar era errado; sem o Npcap o app só lê a conexão direta.
+    /// </summary>
+    public static string? AvisoDeCapturaVazia(TimeSpan ligada, long pacotes, long eventos, bool semNpcap)
+    {
+        // O sinal de "não está funcionando" é EVENTO DECODIFICADO em zero, não
+        // pacote bruto: o filtro agora é "udp" (a porta do jogo é descoberta pelo
+        // conteúdo, porque acelerador de rota sorteia porta), então sempre chega
+        // algum UDP da máquina e o contador bruto nunca fica em 0. O que importa
+        // é se algo virou evento do Albion de verdade.
+        // Pouco evento com muito pacote: o jogo está passando por fora (acelerador de
+        // rota, VPN). Caso real de 18/10: 5 eventos em 34s com o jogo aberto, e o
+        // diagnóstico de rede sem nada nas portas do Albion. Antes só avisava com ZERO.
+        double porMinuto = eventos / Math.Max(ligada.TotalMinutes, 0.01);
+        string? oQue =
+            eventos == 0 && ligada.TotalSeconds > 45
+                ? $"Nada do Albion chegou ainda ({pacotes} pacotes vistos). Confira se o jogo está aberto e com o personagem no mapa."
+          : eventos > 0 && ligada.TotalMinutes > 1.5 && porMinuto < 60 && pacotes > 3000
+                ? $"Quase nada do Albion está chegando ({porMinuto:0} eventos por minuto)."
+          : null;
+        if (oQue == null) return null;
+        return oQue + (semNpcap
+            ? " Sem o Npcap o app só lê a conexão direta: instale o Npcap (npcap.com), ou desligue o ExitLag, a VPN ou o acelerador enquanto usa o app."
+            : " O ExitLag funciona com o app; uma VPN pode esconder o jogo. Se continuar assim, abra \"Saúde\" no menu e rode o Diagnóstico de rede.");
     }
 
     // Marcação manual de momento: usuário clica bem na hora que pega um item.
@@ -519,7 +617,7 @@ public partial class MainWindow
     // Diagnóstico de calibração: grava num arquivo os eventos que carregam números
     // grandes (candidatos a fama/prata — a fama total tem 13 dígitos). Assim eu acho
     // o código real de UpdateFame/UpdateMoney lendo dados reais, sem depender de print
-    // no momento exato. Arquivo: %LocalAppData%\XnomercyApp\events_diag.txt
+    // no momento exato. Arquivo: events_diag.txt, na pasta de dados
     private static int _diagCount;
     private static readonly object _diagLock = new();
     // [Conditional("DEBUG")]: no build Release (produção, o que a guild vai usar), as
@@ -566,7 +664,7 @@ public partial class MainWindow
     // com nome" (NewCharacter, e o que suspeito ser o NewMob real, já que o código
     // 123 que mapeamos parece ser na verdade um sync de posição/vida repetitivo, sem
     // nome nenhum — não bate com o padrão de "mob spawnou"). Pula o 29 (NewCharacter,
-    // já calibrado) pra focar no que falta achar. Arquivo: %LocalAppData%\XnomercyApp\named_events_diag.txt
+    // já calibrado) pra focar no que falta achar. Arquivo: named_events_diag.txt, na pasta de dados
     private static int _diagNamedCount;
     private static readonly object _diagNamedLock = new();
 

@@ -36,9 +36,8 @@ public partial class MainWindow
         ShowPanel((string)btn.Tag);
     }
 
-    private void ShowPanel(string tag)
+    private void EsconderPaineis()
     {
-        WebView.Visibility = Visibility.Collapsed;
         PanelLoot.Visibility = Visibility.Collapsed;
         PanelDamage.Visibility = Visibility.Collapsed;
         PanelFame.Visibility = Visibility.Collapsed;
@@ -50,6 +49,12 @@ public partial class MainWindow
         PanelBaus.Visibility = Visibility.Collapsed;
         PanelBlocked.Visibility = Visibility.Collapsed;
         _advancedVisible = false;
+    }
+
+    private void ShowPanel(string tag)
+    {
+        WebView.Visibility = Visibility.Collapsed;
+        EsconderPaineis();
 
         bool isTrackerTab = tag is "loot" or "damage" or "fame" or "sessions" or "gathering" or "vendas" or "mapas" or "grupo" or "baus";
         if ((isTrackerTab && !_canTracker) || (tag == "craft" && !_canCraft))
@@ -84,8 +89,9 @@ public partial class MainWindow
         foreach (var btn in new[] { NavLoot, NavDamage, NavFame, NavCraft, NavGathering, NavVendas, NavMapas, NavGrupo, NavBaus, NavSessions })
         {
             bool isActive = btn == active;
-            btn.Foreground = isActive ? NavActiveBrush : NavIdleBrush;
-            btn.Background  = isActive ? NavActiveBg    : System.Windows.Media.Brushes.Transparent;
+            btn.Foreground = isActive ? Cores.Ouro : Cores.Texto2;
+            btn.Background  = isActive ? Cores.OuroFundo : System.Windows.Media.Brushes.Transparent;
+            btn.BorderBrush = isActive ? Cores.Ouro : System.Windows.Media.Brushes.Transparent;   // a faixa à esquerda
         }
     }
 
@@ -119,6 +125,12 @@ public partial class MainWindow
         // (fire-and-forget) terminar de enviar — perdia os dados de calibração de quem
         // fechava o app em vez de clicar "Parar captura". Espera até 5s pelo envio.
         await Task.CompletedTask;   // nada mais é enviado ao sair (ver DiagReporter)
+        SairDeVez();
+    }
+
+    /// <summary>Fecha o app de verdade: "Sair" na bandeja, ou pra reabrir como administrador.</summary>
+    private void SairDeVez()
+    {
         _exitRequested = true;
         GuardarSessaoAoSair();
         DesassinarEventosEstaticos();

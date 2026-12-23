@@ -120,7 +120,7 @@ Console.WriteLine("\n-- 5. diagnostico nao leva chat");
 Checar(DiagPrivacidade.EhChat(73) && DiagPrivacidade.EhChat(74) && DiagPrivacidade.EhChat(75) && !DiagPrivacidade.EhChat(29),
        "73/74/75 sao chat; 29 (NewCharacter) nao");
 Checar(DiagPrivacidade.Texto("hola alguien q quiera pertenecer a un gremio").StartsWith("<texto omitido"), "frase vira <texto omitido>");
-Checar(DiagPrivacidade.Texto("LapreoTheKing") == "LapreoTheKing" && DiagPrivacidade.Texto("@MOB_UNDEAD_ARCHER") == "@MOB_UNDEAD_ARCHER",
+Checar(DiagPrivacidade.Texto("ArqueiroNovato") == "ArqueiroNovato" && DiagPrivacidade.Texto("@MOB_UNDEAD_ARCHER") == "@MOB_UNDEAD_ARCHER",
        "nome de jogador e tag de mob continuam (e' o que a calibracao usa)");
 
 // ── 6. Dominio do site ───────────────────────────────────────────────────────
@@ -135,10 +135,24 @@ Checar(!SiteConfig.EhDoSite("http://xnomercy.com/") && !SiteConfig.EhDoSite("htt
 var podeAbrir = typeof(SiteConfig).GetMethod("PodeAbrirNoApp");
 bool Abre(string? u) => podeAbrir != null && (bool)podeAbrir.Invoke(null, new object?[] { u })!;
 Checar(podeAbrir != null, "existe a lista do que a janela do app pode abrir");
-Checar(Abre("https://xnomercy.com/mercado") && Abre("https://discord.com/oauth2/authorize?x=1")
-       && Abre("https://canary.discord.com/login"), "abre: o site e o login do Discord");
 Checar(!Abre("https://golpe.net/") && !Abre("http://discord.com/") && !Abre("https://discord.com.golpe.net/")
        && !Abre("file:///C:/Windows/") && !Abre(null), "nao abre: outro site, sem https, imitacao, arquivo local, vazio");
+// 21/12/2026 (SEG-22): do Discord, so as paginas do login. Enderecos medidos no login de
+// verdade: o site manda pro 1o, que redireciona pro 2o; quem nao esta logado passa pelo 3o.
+string[] doLogin = { "https://xnomercy.com/mercado", "https://discord.com/api/oauth2/authorize?client_id=1&state=x",
+                     "https://discord.com/oauth2/authorize?client_id=1&state=x", "https://discord.com/login",
+                     "https://discord.com/login?redirect_to=%2Foauth2%2Fauthorize%3Fclient_id%3D1" };
+Checar(doLogin.All(Abre), $"abre: o site e as paginas do login do Discord ({string.Join(" ", doLogin.Where(u => !Abre(u)))})");
+string[] foraDoLogin = { "https://discord.com/", "https://discord.com/app", "https://discord.com/channels/@me", "https://discord.com/invite/abc",
+                         "https://discord.com/loginfalso", "https://discord.com/login/../channels/@me", "https://discord.com:8443/login",
+                         "https://canary.discord.com/login", "https://cdn.discordapp.com/attachments/1/2/arquivo.exe", "https://discordapp.com/oauth2/authorize" };
+Checar(!foraDoLogin.Any(Abre), $"nao abre: o resto do Discord, nem arquivo de anexo ({string.Join(" ", foraDoLogin.Where(Abre))})");
+// Se o Discord mudar o endereco do login, e' o errors.log que diz qual pagina ficou de fora.
+foreach (var u in new[] { "https://discord.com/channels/123/456?x=789", "https://golpe.net/caminho" })
+    typeof(MainWindow).GetMethod("LogNavegacaoBloqueada", BindingFlags.NonPublic | BindingFlags.Static)!.Invoke(null, new object?[] { u });
+var barradas = File.ReadAllLines(Path.Combine(PastaDados.Raiz, "errors.log")).Where(l => l.Contains("bloqueada")).TakeLast(2).ToList();
+Checar(barradas.Count == 2 && barradas[0].EndsWith(": discord.com/channels") && barradas[1].EndsWith(": golpe.net"),
+       $"o registro diz a pagina do Discord barrada, sem numero nenhum ({string.Join(" | ", barradas.Select(l => l[(l.LastIndexOf(": ") + 2)..]))})");
 
 // ── 7. Mob pelo formato (pacote real) ────────────────────────────────────────
 Console.WriteLine("\n-- 7. NewMob (123) do pacote real marca mob; jogador nao");
@@ -161,10 +175,10 @@ PlayerRegistry.HandleEvent(falso);
 Checar(!PlayerRegistry.IsMob(777), "123 com NOME no [1] (formato de jogador) nao marca mob");
 
 Console.WriteLine("\n-- 8. mob morto (dados reais de 27/08 a 12/09)");
-typeof(PlayerRegistry).GetProperty("SelfName")!.GetSetMethod(true)!.Invoke(null, new object?[] { "LKMAJOR" });
+typeof(PlayerRegistry).GetProperty("SelfName")!.GetSetMethod(true)!.Invoke(null, new object?[] { "TANQUE" });
 var kills = new OpenWorldKillTracker();
-kills.HandleEvent(Ev(166, new() { [0] = 5802L, [1] = 11462549L, [2] = 5750L, [3] = "@MOB_UNDEAD_SOLDIER_CHAMPION", [4] = 5802L, [5] = "LKMAJOR" }));
-kills.HandleEvent(Ev(166, new() { [0] = 1008680L, [1] = 46283685L, [2] = 1008680L, [3] = "xXPreedoXx", [4] = 1008680L, [5] = "LKMAJOR" }));
+kills.HandleEvent(Ev(166, new() { [0] = 5802L, [1] = 11462549L, [2] = 5750L, [3] = "@MOB_UNDEAD_SOLDIER_CHAMPION", [4] = 5802L, [5] = "TANQUE" }));
+kills.HandleEvent(Ev(166, new() { [0] = 1008680L, [1] = 46283685L, [2] = 1008680L, [3] = "Adversario", [4] = 1008680L, [5] = "TANQUE" }));
 Checar(kills.TotalKills == 1 && kills.Snapshot().Single().Name == "Undead Soldier Champion",
        $"o mob conta; o JOGADOR derrubado (nome no [3]) nao conta ({kills.TotalKills})");
 
@@ -187,7 +201,7 @@ f4.HandleEvent(Ev(62, new() { [0] = 64284L, [1] = 42462200, [2] = 65830L, [3] = 
 Checar(f4.TotalSilver == 100, $"so a prata que VOCE pegou entra (100; a 1.1.4 somava a do colega tambem: {f4.TotalSilver})");
 
 Console.WriteLine("\n-- 10. filtro 'So minha guild': a sua guild vem do Join [58]");
-PlayerRegistry.HandleOpResponse(new PhotonOperationResponse(1, 0, null, new() { [0] = 15280L, [2] = "LKMAJOR", [8] = "1313", [58] = "XNoMercy", [253] = (short)2 }));
+PlayerRegistry.HandleOpResponse(new PhotonOperationResponse(1, 0, null, new() { [0] = 15280L, [2] = "TANQUE", [8] = "1313", [58] = "XNoMercy", [253] = (short)2 }));
 Checar(PlayerRegistry.OwnGuild == "XNoMercy", $"guild do proprio jogador lida do jogo, sem API ({PlayerRegistry.OwnGuild})");
 PlayerRegistry.HandleEvent(Ev(29, new() { [0] = 9001L, [1] = "Aliado", [8] = "xnomercy", [40] = new short[10] }));
 PlayerRegistry.HandleEvent(Ev(29, new() { [0] = 9002L, [1] = "Inimigo", [8] = "Black Order", [40] = new short[10] }));
@@ -220,8 +234,7 @@ SessionHistoryStore.Append(new SessionHistoryEntry { StartTime = ini, EndTime = 
 var sess = SessionHistoryStore.Load();
 Checar(sess.Count(s => s.StartTime == ini) == 1 && sess.First().Fame == 250,
        $"parar e religar / fechar depois de parar: 1 linha, a mais nova ({sess.Count} linha(s))");
-Checar(!File.Exists(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "XnomercyApp", "sessions.json"))
-       || PastaDados.Raiz != Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "XnomercyApp"),
+Checar(Path.GetFullPath(PastaDados.Raiz).StartsWith(Path.GetFullPath(Path.GetTempPath()), StringComparison.OrdinalIgnoreCase),
        $"teste gravou na pasta TEMPORARIA, nao nos dados de verdade ({PastaDados.Raiz})");
 
 Console.WriteLine("\n-- 13. 'Voce' vira o seu nome no que sai do app (Discord, CSV)");
@@ -282,7 +295,38 @@ var errLog = Path.Combine(pasta15, "errors.log");
 for (int i = 0; i < 20; i++) LogArquivo.Erro("teste", new string('x', 50));
 Checar(new FileInfo(errLog).Length <= 400 && File.Exists(errLog + ".1"),
        $"errors.log passa do teto e vira .1 ({new FileInfo(errLog).Length} bytes; antes crescia pra sempre)");
+// diag_samples.txt: so 5 amostras por abertura do app, mas somava pra sempre (22/12/2026).
+var amostrar = typeof(PacketCaptureService).GetMethod("SampleHex", BindingFlags.NonPublic | BindingFlags.Instance)!;
+for (int i = 0; i < 4; i++)
+{
+    using var abertura = new PacketCaptureService();
+    for (int j = 0; j < 5; j++) amostrar.Invoke(abertura, new object[] { new byte[60] });
+}
+var amostras = new FileInfo(Path.Combine(pasta15, "diag_samples.txt"));
+Checar(amostras.Length <= 400 && File.Exists(amostras.FullName + ".1"),
+       $"diag_samples.txt tambem tem teto ({amostras.Length} bytes depois de abrir o app 4 vezes)");
 LogArquivo.TetoBytes = 1024 * 1024;
+
+// -- 16. O que nao pode ir junto pra casa dos outros (revisao de 20/12, melhorias) --
+Console.WriteLine("\n-- 16. o caminho deste PC nao vai no app publicado");
+// O compilador anota na DLL onde ficou o .pdb, e no .pdb o caminho de cada fonte.
+var dll = typeof(PacketCaptureService).Assembly.Location;
+using (var pe = new System.Reflection.PortableExecutable.PEReader(File.OpenRead(dll)))
+{
+    var anotado = pe.ReadCodeViewDebugDirectoryData(pe.ReadDebugDirectory().First(d => d.Type == System.Reflection.PortableExecutable.DebugDirectoryEntryType.CodeView)).Path;
+    Checar(!Path.IsPathRooted(anotado), $"a DLL nao leva o caminho da pasta de quem compilou ({(Path.IsPathRooted(anotado) ? "leva" : anotado)})");
+}
+using (var pdb = System.Reflection.Metadata.MetadataReaderProvider.FromPortablePdbStream(File.OpenRead(Path.ChangeExtension(dll, ".pdb"))))
+{
+    var r = pdb.GetMetadataReader();
+    var fontes = r.Documents.Select(d => r.GetString(r.GetDocument(d).Name)).ToList();
+    Checar(fontes.Count > 50 && !fontes.Any(Path.IsPathRooted), $"nem o .pdb ({fontes.Count(Path.IsPathRooted)} de {fontes.Count} fontes com o caminho inteiro)");
+}
+// Com .git na pasta, o Source Link guarda o caminho outra vez, num JSON dentro do .pdb.
+var pastaDoApp = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, @"..\..\..\..\.."));
+var pdbCru = System.Text.Encoding.UTF8.GetString(File.ReadAllBytes(Path.ChangeExtension(dll, ".pdb"))).Replace(@"\\", @"\");
+Checar(File.Exists(Path.Combine(pastaDoApp, "XnomercyApp.csproj")) && !pdbCru.Contains(pastaDoApp, StringComparison.OrdinalIgnoreCase),
+       "nem o Source Link, que so aparece quando a pasta tem .git");
 
 Console.WriteLine(falhas == 0 ? "\nOK: correcoes da revisao" : $"\nFALHOU: {falhas}");
 return falhas == 0 ? 0 : 1;

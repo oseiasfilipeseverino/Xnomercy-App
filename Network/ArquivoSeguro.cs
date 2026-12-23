@@ -4,7 +4,7 @@ using System.Text.Json;
 namespace XnomercyApp.Network;
 
 /// <summary>
-/// Leitura e gravação dos arquivos do app em %LocalAppData%\XnomercyApp (18/10/2026).
+/// Leitura e gravação dos arquivos da pasta de dados (PastaDados.cs; 18/10/2026).
 ///
 /// Antes cada arquivo (baús, mapas, lutas, mortes, valores, numeração) fazia
 /// "não consegui ler → começa vazio" e, na próxima gravação, escrevia o vazio por

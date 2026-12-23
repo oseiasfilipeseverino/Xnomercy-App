@@ -15,7 +15,7 @@ public partial class MainWindow
         public string Nome { get; init; } = "";
         public string Detalhe { get; init; } = "";
         public string Valor { get; init; } = "";
-        public string Cor { get; init; } = "#E6D3AE";
+        public System.Windows.Media.Brush? Cor { get; init; }
         public string? Icone { get; init; }
     }
 
@@ -30,7 +30,10 @@ public partial class MainWindow
         TxtCartasSemValor.Text = semValor > 0
             ? $"{semValor} carta{(semValor > 1 ? "s" : "")} ainda fechada{(semValor > 1 ? "s" : "")}"
             : "vendido − comprado";
-        ListVendas.ItemsSource = _vendas.Negocios().Select(n => new VendaLinha
+        var negocios = _vendas.Negocios();
+        VazioVendas.Visibility = negocios.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        BtnVendasReset.Visibility = negocios.Count > 0 || semValor > 0 ? Visibility.Visible : Visibility.Collapsed;
+        ListVendas.ItemsSource = negocios.Select(n => new VendaLinha
         {
             Nome = $"{n.Quantidade}× {ItemCatalog.GetNameByUnique(n.Item) ?? n.Item}",
             Detalhe = n.Tipo switch
@@ -41,7 +44,7 @@ public partial class MainWindow
                 _ => "ordem de compra expirou",
             } + (n.Instantanea ? " na hora" : "") + $" · {n.QuandoUtc.ToLocalTime():dd/MM HH:mm}",
             Valor = n.Tipo is MarketMailTracker.Tipo.Venda or MarketMailTracker.Tipo.Compra ? Num(n.Prata) : "—",
-            Cor = n.Tipo == MarketMailTracker.Tipo.Venda ? "#86efac" : n.Tipo == MarketMailTracker.Tipo.Compra ? "#E77D78" : "#ADE6D3AE",
+            Cor = n.Tipo == MarketMailTracker.Tipo.Venda ? Cores.SucessoTexto : n.Tipo == MarketMailTracker.Tipo.Compra ? Cores.VermelhoTexto : Cores.Texto2,
             Icone = $"https://render.albiononline.com/v1/item/{n.Item}.png?size=64",
         }).ToList();
     }

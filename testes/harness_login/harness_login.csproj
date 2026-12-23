@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    O login do Discord some do navegador do app depois de entrar (SEG-22), e quem não é da
+    guild consegue ler a página que explica o que fazer. Usa o navegador embutido de
+    verdade, sem janela, num perfil temporário e com páginas falsas: não abre a internet e
+    não chega perto do login de ninguém.
+
+    Precisa do app compilado antes:
+        dotnet build -c Release          (na pasta do app)
+        dotnet run -c Release            (nesta pasta)
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <NoWarn>MSB3277</NoWarn>
+    <App>..\..\bin\Release\net10.0-windows</App>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="XnomercyApp">
+      <HintPath>$(App)\XnomercyApp.dll</HintPath>
+    </Reference>
+    <Reference Include="Microsoft.Web.WebView2.Core">
+      <HintPath>$(App)\Microsoft.Web.WebView2.Core.dll</HintPath>
+    </Reference>
+    <Reference Include="Microsoft.Web.WebView2.Wpf">
+      <HintPath>$(App)\Microsoft.Web.WebView2.Wpf.dll</HintPath>
+    </Reference>
+    <None Include="$(App)\runtimes\win-x64\native\WebView2Loader.dll" Link="WebView2Loader.dll" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

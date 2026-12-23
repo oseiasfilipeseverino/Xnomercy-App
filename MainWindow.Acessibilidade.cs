@@ -31,6 +31,7 @@ public partial class MainWindow
         SidebarMarca.Visibility = recolhido ? Visibility.Collapsed : Visibility.Visible;
         SidebarLinha.Visibility = recolhido ? Visibility.Collapsed : Visibility.Visible;
         SidebarBottom.Visibility = recolhido ? Visibility.Collapsed : Visibility.Visible;
+        BtnCapturaRecolhida.Visibility = recolhido ? Visibility.Visible : Visibility.Collapsed;
         foreach (var b in BotoesDoMenu)
         {
             if (b.Content is not StackPanel sp) continue;

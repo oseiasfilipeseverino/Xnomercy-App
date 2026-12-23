@@ -165,9 +165,9 @@ public static class GameEventCodes
     //     2.990 linhas, 81 nomes DISTINTOS, um a cada ~2 segundos,
     //     cada nome repetindo 20-44 vezes
     //
-    //     19:27:34 code=104 [1]="TilapiaBeisuda"
-    //     19:27:36 code=104 [1]="ThiagoCabralz"
-    //     19:27:38 code=104 [1]="Mathzz13"
+    //     19:27:34 code=104 [1]="Arqueiro"
+    //     19:27:36 code=104 [1]="Druida"
+    //     19:27:38 code=104 [1]="Lanceiro13"
     //
     // Grupo de 81 pessoas que fica re-adicionando os mesmos nomes não existe. É
     // jogador entrando no ALCANCE DE RENDERIZAÇÃO. Era isso que enchia a lista

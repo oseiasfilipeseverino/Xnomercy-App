@@ -53,7 +53,7 @@ Checar(ItemValues.Fonte(860).Contains("jogo"), "e a dica diz que veio do jogo");
 
 // ── 2. O que NAO e' valor de item ────────────────────────────────────────────
 Console.WriteLine("\n-- 2. o que nao vira valor");
-Checar(!ItemValues.Observar(Ev(30, new() { [0] = 5L, [1] = 1002, [4] = 50_000L, [5] = "LapreoTheKing" })),
+Checar(!ItemValues.Observar(Ev(30, new() { [0] = 5L, [1] = 1002, [4] = 50_000L, [5] = "ArqueiroNovato" })),
        "30 com NOME no [5] (formato de movimento) nao vira valor");
 Checar(!ItemValues.Observar(Ev(32, new() { [0] = 5L, [1] = 99999, [2] = 1, [4] = 50_000L })), "indice que nao existe no catalogo: ignora");
 Checar(!ItemValues.Observar(Ev(6, new() { [0] = 5L, [1] = 1002, [2] = 1, [4] = 50_000L })), "outro evento com o mesmo formato: ignora");
@@ -85,7 +85,7 @@ Checar(!med.ContainsKey("T4_CAPE"), "preco zero (sem anuncio) nao entra");
 // ── 5. A linha do Loot Log ganha o valor ─────────────────────────────────────
 Console.WriteLine("\n-- 5. Loot Log: valor = quantidade x preco por unidade");
 var parse = typeof(MainWindow).GetMethod("TryParseGrabbedLoot", BindingFlags.NonPublic | BindingFlags.Static)!;
-object?[] arg = { Ev(279, new() { [0] = 1L, [1] = "Inimigo", [2] = "SrAmok", [3] = false, [4] = 860, [5] = 3 }), DateTime.Now, null, null, null };
+object?[] arg = { Ev(279, new() { [0] = 1L, [1] = "Inimigo", [2] = "DruidaVelho", [3] = false, [4] = 860, [5] = 3 }), DateTime.Now, null, null, null };
 Checar((bool)parse.Invoke(null, arg)!, "loot de jogador reconhecido");
 var row = (LootFeedRow)arg[2]!;
 Checar(row.Valor == 3 * 15902 && row.ValorTexto.Contains("47.706"), $"3 ensopados = 47.706 ({row.ValorTexto})");

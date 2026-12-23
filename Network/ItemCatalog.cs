@@ -22,9 +22,14 @@ public static class ItemCatalog
 
     private static string CachePath => System.IO.Path.Combine(XnomercyApp.Network.PastaDados.Raiz, "items_cache.json");
 
-    public static async Task EnsureLoadedAsync()
+    /// <summary>
+    /// Task.Run porque quem chama é a janela: sem ele, a cada await o resto da carga voltava
+    /// pra thread dela, e ler os 24 MB de JSON travava o app uns 0,3 s ao abrir (22/12/2026).
+    /// </summary>
+    public static Task EnsureLoadedAsync() => _loaded ? Task.CompletedTask : Task.Run(CarregarAsync);
+
+    private static async Task CarregarAsync()
     {
-        if (_loaded) return;
         await _lock.WaitAsync();
         try
         {
@@ -74,18 +79,19 @@ public static class ItemCatalog
 
     // Nome pelo código do item (ex.: "T8_MAIN_MACE@2") — as cartas do mercado trazem o
     // código, não o índice (aba Vendas, 18/10/2026). Índice reverso montado sob demanda
-    // e refeito se o catálogo crescer.
-    private static System.Collections.Generic.Dictionary<string, string>? _porCodigo;
-    private static int _porCodigoTamanho = -1;
+    // e refeito se o catálogo crescer. O tamanho anda junto do índice e é lido ANTES da
+    // cópia: a carga corre em outra thread, e o que ela somar no meio refaz na próxima.
+    private static System.Tuple<int, System.Collections.Generic.Dictionary<string, string>>? _porCodigo;
     public static string? GetNameByUnique(string uniqueName)
     {
-        var mapa = _porCodigo;
-        if (mapa == null || _porCodigoTamanho != _byIndex.Count)
+        var indice = _porCodigo;
+        int tamanho = _byIndex.Count;
+        if (indice == null || indice.Item1 != tamanho)
         {
-            mapa = new System.Collections.Generic.Dictionary<string, string>(System.StringComparer.OrdinalIgnoreCase);
+            var mapa = new System.Collections.Generic.Dictionary<string, string>(System.StringComparer.OrdinalIgnoreCase);
             foreach (var v in _byIndex.Values) mapa.TryAdd(v.UniqueName, v.NamePt);
-            _porCodigo = mapa; _porCodigoTamanho = _byIndex.Count;
+            _porCodigo = indice = System.Tuple.Create(tamanho, mapa);
         }
-        return mapa.TryGetValue(uniqueName, out var n) ? n : null;
+        return indice.Item2.TryGetValue(uniqueName, out var n) ? n : null;
     }
 }

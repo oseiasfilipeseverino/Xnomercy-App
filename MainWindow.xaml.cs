@@ -246,6 +246,7 @@ public partial class MainWindow : Window
     }
 
     private readonly PacketCaptureService _capture = new();
+    private readonly ForaDaCaptura _fora;   // placa de rede, administrador e avisos (MainWindow.Captura.cs)
     private readonly ObservableCollection<LootEventRow> _lootRows = new();
     private readonly ObservableCollection<LootEventRow> _markedRows = new();
     private readonly ObservableCollection<LootFeedRow> _lootFeed = new();
@@ -389,13 +390,6 @@ public partial class MainWindow : Window
         }
         TxtDungeonTimer.Text = remaining.ToString(@"mm\:ss");
     }
-    private static System.Windows.Media.Brush B(string hex) =>
-        new System.Windows.Media.BrushConverter().ConvertFromString(hex) as System.Windows.Media.Brush ?? System.Windows.Media.Brushes.Gray;
-    // Mesmo modelo do site redesenhado: dourado = ação/navegação ativa, vermelho
-    // reservado pra semântica (perigo/perdas). Tokens iguais aos do pg_base.html.
-    private static readonly System.Windows.Media.Brush NavActiveBg = B("#271D0F");
-    private static readonly System.Windows.Media.Brush NavActiveBrush = B("#C8963E");
-    private static readonly System.Windows.Media.Brush NavIdleBrush   = B("#ADE6D3AE");
 
     // Pinta a barra de título nativa (a faixa branca do Windows lá em cima) escura,
     // pra combinar com o resto do app — sem isso ela vinha sempre clara/padrão do
@@ -407,8 +401,11 @@ public partial class MainWindow : Window
 
     public MainWindow()
     {
+        _fora = new() { ComNpcap = _capture.Start, SemNpcap = _capture.StartSemNpcap, Sair = SairDeVez };
         InitializeComponent();
+        UpdateCaptureIndicator();
         IniciarAcessibilidade();   // acompanha o "Tamanho do texto" do Windows
+        JanelaNaTela.Caber(this);  // notebook com zoom: 800 de altura não cabe
         SourceInitialized += (_, _) =>
         {
             try
@@ -548,29 +545,10 @@ public partial class MainWindow : Window
             if (!_capturing) { captureStartedAt = DateTime.MinValue; return; }
             if (captureStartedAt == DateTime.MinValue) captureStartedAt = DateTime.Now;
 
-            // O sinal de "não está funcionando" é EVENTO DECODIFICADO em zero, não
-            // pacote bruto: o filtro agora é "udp" (a porta do jogo é descoberta pelo
-            // conteúdo, porque acelerador de rota sorteia porta), então sempre chega
-            // algum UDP da máquina e o contador bruto nunca fica em 0. O que importa
-            // é se algo virou evento do Albion de verdade.
-            // Pouco evento com muito pacote: o jogo está passando por fora (acelerador de
-            // rota, VPN). Caso real de 18/10: 5 eventos em 34s com o jogo aberto, e o
-            // diagnóstico de rede sem nada nas portas do Albion. Antes só avisava com ZERO.
-            double minutos = (DateTime.Now - captureStartedAt).TotalMinutes;
-            if (minutos > 1.5 && _capture.DiagEventsDecoded > 0 && _capture.DiagEventsDecoded / minutos < 60
-                && _capture.DiagRawPackets > 3000)
+            if (AvisoDeCapturaVazia(DateTime.Now - captureStartedAt, _capture.DiagRawPackets, _capture.DiagEventsDecoded,
+                                    _capture.ModoSemNpcap) is string aviso)
             {
-                TxtCaptureStatus.Text =
-                    $"⚠️ Pouca coisa do Albion chegando ({_capture.DiagEventsDecoded / minutos:0} eventos/min). Se você usa ExitLag, " +
-                    "VPN (TunnelBear...) ou outro acelerador, o app não consegue ler o jogo — desligue enquanto usa o app.";
-                return;
-            }
-            if (_capture.DiagEventsDecoded == 0 && (DateTime.Now - captureStartedAt).TotalSeconds > 45)
-            {
-                TxtCaptureStatus.Text =
-                    $"⚠️ Capturando ({_capture.DiagRawPackets} pacotes vistos), mas nenhum evento do Albion foi " +
-                    "reconhecido ainda. Confira se o jogo está aberto e em partida. Se continuar assim: " +
-                    "ExitLag, VPN (TunnelBear...) ou acelerador ligados impedem o app de ler o jogo.";
+                TxtCaptureStatus.Text = aviso;
                 return;
             }
 

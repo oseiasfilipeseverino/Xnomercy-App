@@ -1,0 +1,44 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- Todas as cores do app, com os nomes e os valores do kit da guild (Identidade Visual
+         XnoMercy, DESIGN.md). Tela nenhuma escreve cor direto: no XAML é {StaticResource Ouro},
+         no código é Cores.Ouro (Cores.cs). O testes/test_cores.py confere. -->
+
+    <!-- As que também entram em degradê ou transparência, que pedem Color e não pincel -->
+    <Color x:Key="CorAbismo">#0A0707</Color>
+    <Color x:Key="CorOuro">#C8963E</Color>
+    <Color x:Key="CorBorda">#322C25</Color>
+    <Color x:Key="CorBordaForte">#3A342C</Color>
+
+    <!-- Fundos: a janela, o painel, a caixa dentro do painel, o que está sob o mouse -->
+    <SolidColorBrush x:Key="Abismo" Color="{StaticResource CorAbismo}"/>
+    <SolidColorBrush x:Key="Fundo2" Color="#191513"/>
+    <SolidColorBrush x:Key="Fundo3" Color="#241F1B"/>
+    <SolidColorBrush x:Key="Fundo4" Color="#2F2A23"/>
+    <SolidColorBrush x:Key="Grafite" Color="#2A2523"/>
+    <SolidColorBrush x:Key="Borda" Color="{StaticResource CorBorda}"/>
+    <SolidColorBrush x:Key="BordaForte" Color="{StaticResource CorBordaForte}"/>
+    <!-- Contorno de controle: a caixa de marcar precisa de 3:1 para ser vista -->
+    <SolidColorBrush x:Key="CampoBorda" Color="#767676"/>
+
+    <!-- Para ler: título e número grande, texto, legenda -->
+    <SolidColorBrush x:Key="Creme" Color="#E6D3AE"/>
+    <SolidColorBrush x:Key="Texto" Color="#D9C7A4"/>
+    <SolidColorBrush x:Key="Texto2" Color="#A09279"/>
+
+    <!-- Ouro: rótulo, botão principal e o que está ligado. OuroFundo é o fundo da aba aberta -->
+    <SolidColorBrush x:Key="Ouro" Color="{StaticResource CorOuro}"/>
+    <SolidColorBrush x:Key="OuroClaro" Color="#D2A961"/>
+    <SolidColorBrush x:Key="OuroFundo" Color="{StaticResource CorOuro}" Opacity="0.12"/>
+
+    <!-- Vermelho: texto só no VermelhoTexto; o Cobra, em letra, só a partir de 24 px -->
+    <SolidColorBrush x:Key="VermelhoTexto" Color="#E77D78"/>
+    <SolidColorBrush x:Key="VermelhoFundo" Color="#B01F19"/>
+    <SolidColorBrush x:Key="VermelhoEscuro" Color="#8C1914"/>
+    <SolidColorBrush x:Key="Cobra" Color="#D7261E"/>
+    <SolidColorBrush x:Key="Escudo" Color="#8E0E10"/>
+
+    <!-- Deu certo: Sucesso em ícone e contorno, SucessoTexto em letra -->
+    <SolidColorBrush x:Key="Sucesso" Color="#49AA19"/>
+    <SolidColorBrush x:Key="SucessoTexto" Color="#4ADE80"/>
+</ResourceDictionary>

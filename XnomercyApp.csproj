@@ -2,7 +2,7 @@
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net8.0-windows</TargetFramework>
+    <TargetFramework>net10.0-windows</TargetFramework>
     <!-- testes/ tem um harness em C# (testes/harness_dano) com Program.cs próprio.
          Sem excluir a pasta, o SDK pega todo .cs por padrão e o build do app ganha um
          segundo Main() — quebra o release. -->
@@ -15,6 +15,14 @@
     <!-- Main() customizado (Program.cs) em vez do gerado automaticamente pelo WPF —
          necessário pro VelopackApp.Build().Run() rodar bem no início do processo. -->
     <StartupObject>XnomercyApp.Program</StartupObject>
+  </PropertyGroup>
+
+  <!-- O compilador anota na DLL e no .pdb o caminho completo da pasta de quem compilou, com
+       o nome do usuário do Windows. No Release, que vai pra guild, vira "XnomercyApp\...".
+       O Source Link anotaria o caminho de novo no .pdb. -->
+  <PropertyGroup Condition="'$(Configuration)'=='Release'">
+    <PathMap>$(MSBuildProjectDirectory)=XnomercyApp</PathMap>
+    <EnableSourceLink>false</EnableSourceLink>
   </PropertyGroup>
 
   <!-- Liga os diagnósticos de calibração com a performance do Release. LIGADO POR
@@ -48,7 +56,7 @@
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4022.49" />
     <PackageReference Include="PacketDotNet" Version="1.4.8" />
     <PackageReference Include="SharpPcap" Version="6.3.1" />
-    <PackageReference Include="Velopack" Version="1.2.0" />
+    <PackageReference Include="Velopack" Version="1.2.161" />
   </ItemGroup>
 
   <ItemGroup>

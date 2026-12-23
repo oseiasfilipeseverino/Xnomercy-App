@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Os dados da pessoa saem da pasta do instalador, que reinstalar e desinstalar apagam, e
+    vão para uma só deles (Network/MudancaDosDados.cs). Roda o código REAL (a DLL compilada
+    do app), sempre entre pastas inventadas dentro da temporária.
+
+    Precisa do app compilado antes:
+        dotnet build -c Release          (na pasta do app)
+        dotnet run -c Release            (nesta pasta)
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <NoWarn>MSB3277</NoWarn>
+    <PastaPropria>true</PastaPropria>   <!-- ver TravaDados.cs -->
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="XnomercyApp">
+      <HintPath>..\..\bin\Release\net10.0-windows\XnomercyApp.dll</HintPath>
+    </Reference>
+  </ItemGroup>
+</Project>

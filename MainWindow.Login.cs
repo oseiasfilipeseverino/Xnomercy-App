@@ -12,8 +12,8 @@ namespace XnomercyApp;
 /// Login pelo site: WebView2, consentimento e sair da conta.
 ///
 /// O WebView usa perfil proprio, separado do Chrome do usuario, pra
-/// guardar a sessao do Discord entre execucoes sem mexer no navegador
-/// pessoal.
+/// guardar a sessao do site entre execucoes sem mexer no navegador
+/// pessoal. A do Discord nao fica (EsquecerDiscordAsync).
 ///
 /// Parte do MainWindow, dividido por assunto. Classe PARCIAL: continua
 /// sendo uma classe so, nada muda de nome e o XAML continua achando os
@@ -23,14 +23,15 @@ public partial class MainWindow
 {
     private async Task InitWebViewAsync()
     {
-        // Perfil próprio do app (separado do Chrome do usuário) — guarda sessão/cookies
-        // de login do Discord entre execuções, sem misturar com o navegador pessoal.
-        var userDataFolder = System.IO.Path.Combine(XnomercyApp.Network.PastaDados.Raiz, "WebView2");
+        // Perfil próprio do app (separado do Chrome do usuário) — guarda a sessão do site
+        // entre execuções, sem misturar com o navegador pessoal.
+        var userDataFolder = System.IO.Path.Combine(PastaDados.Raiz, MudancaDosDados.Login);
 
         try
         {
             var env = await CoreWebView2Environment.CreateAsync(userDataFolder: userDataFolder);
             await WebView.EnsureCoreWebView2Async(env);
+            _navegadorPid = (int)WebView.CoreWebView2.BrowserProcessId;
         }
         catch (Exception ex)
         {
@@ -42,9 +43,10 @@ public partial class MainWindow
             return;
         }
 
-        // O app roda como administrador e o WebView vai junto: ele só abre o site e o
-        // login do Discord (SiteConfig.PodeAbrirNoApp). Link pra fora, pop-up e
-        // DevTools ficam desligados (29/10/2026).
+        // Quando o app roda como administrador (captura sem o Npcap, ver Elevacao.cs), o
+        // WebView vai junto: ele só abre o site e o login do Discord
+        // (SiteConfig.PodeAbrirNoApp). Link pra fora, pop-up e DevTools ficam desligados
+        // (29/10/2026).
         var cfg = WebView.CoreWebView2.Settings;
 #if !DEBUG
         cfg.AreDevToolsEnabled = false;
@@ -61,6 +63,7 @@ public partial class MainWindow
         {
             e.Handled = true;   // nunca abre outra janela WebView (também elevada)
             if (SiteConfig.PodeAbrirNoApp(e.Uri)) WebView.CoreWebView2.Navigate(e.Uri);
+            else if (SiteConfig.EhConviteDoDiscord(e.Uri)) AbrirNoNavegador(e.Uri);
             else LogNavegacaoBloqueada(e.Uri);
         };
 
@@ -92,6 +95,15 @@ public partial class MainWindow
             var url = WebView.Source?.ToString() ?? "";
             if (!SiteConfig.EhDoSite(url)) return; // discord etc
             if (url.Contains("/login", StringComparison.OrdinalIgnoreCase)) return;   // ainda na tela de login
+
+            // Entrou com um Discord que não é da guild: a página explica o que fazer. Até
+            // 22/12/2026 o app voltava pro login na hora, sem dar tempo de ler. O login do
+            // Discord sai do app aqui também, senão "Tentar de novo" oferece a mesma conta.
+            if (url.Contains("/nao-membro", StringComparison.OrdinalIgnoreCase))
+            {
+                await EsquecerDiscordAsync(WebView.CoreWebView2);
+                return;
+            }
 
             // Pergunta ao site se está logado e o que pode acessar (/api/me). Confiamos no
             // campo logged_in — importante pro botão "Sair" funcionar (depois de deslogar,
@@ -143,6 +155,28 @@ public partial class MainWindow
         WebView.CoreWebView2.Navigate(SiteUrl + "/login");
     }
 
+    private static int _navegadorPid;
+
+    /// <summary>
+    /// O WebView roda em outro processo, que leva um instante pra fechar depois do app.
+    /// Espera ele sair antes de dar lugar à próxima cópia: as duas usam a mesma pasta de
+    /// login, e uma pode estar como administrador e a outra não — aí uma não aproveita o
+    /// navegador da outra. Chamado no fim do Program.Main, com a janela já fechada.
+    /// </summary>
+    public static void EsperarNavegadorSair(TimeSpan limite)
+    {
+        if (_navegadorPid == 0) return;   // o login nem chegou a abrir
+        try
+        {
+            using var p = System.Diagnostics.Process.GetProcessById(_navegadorPid);
+            // O Windows reaproveita números de processo: só espera se ainda for o navegador.
+            if (p.ProcessName.Equals("msedgewebview2", StringComparison.OrdinalIgnoreCase))
+                p.WaitForExit((int)limite.TotalMilliseconds);
+        }
+        catch (ArgumentException) { /* já saiu */ }
+        catch (Exception ex) { LogArquivo.Erro("WebView", $"esperar o navegador sair: {ex.GetType().Name}"); }
+    }
+
     private int _falhasLogin;
 
     /// <summary>
@@ -180,6 +214,51 @@ public partial class MainWindow
         ShowPanel("fame");
         // Depois do painel aberto (o WebView já escondido): novidades da atualização.
         Dispatcher.BeginInvoke(() => Novidades.MostrarSeHouver(this), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+        _ = EsquecerDiscordAsync(WebView.CoreWebView2);   // a cada entrada: limpa também o que versões antigas deixaram
+
+        // Reaberto como administrador pra capturar: continua de onde a pessoa clicou.
+        if (Program.CapturarAoEntrar)
+        {
+            Program.CapturarAoEntrar = false;
+            if (!_capturing) BtnCaptureToggle_Click(this, new RoutedEventArgs());
+        }
+    }
+
+    /// <summary>
+    /// Apaga do navegador do app o que o login do Discord deixou: os cookies e os dados
+    /// da página, onde fica a chave da conta. O app só usa a sessão do SITE, que dura 7
+    /// dias e se renova a cada uso; a do Discord ficava guardada no PC à toa (SEG-22,
+    /// 21/12/2026). O login do site mora no mesmo perfil e não pode ir junto: por isso é
+    /// só o discord.com, e não o "limpar tudo" do WebView2.
+    /// </summary>
+    public static async Task EsquecerDiscordAsync(CoreWebView2? navegador)
+    {
+        if (navegador == null) return;
+        try
+        {
+            // Sem cookie do Discord, ninguém passou por lá desde a última limpeza.
+            var cookies = await navegador.CookieManager.GetCookiesAsync("https://discord.com");
+            if (cookies.Count == 0) return;
+
+            // Apagar só o do Discord não basta pra chave: o navegador a MARCA como apagada
+            // e ela continua escrita no arquivo. Esvaziar o armazenamento inteiro faz ele
+            // regravar o arquivo; o que é do site (a taxa que a pessoa digitou no Craft)
+            // sai antes e volta em seguida.
+            if (SiteConfig.EhDoSite(navegador.Source))
+            {
+                string doSite = await navegador.ExecuteScriptAsync("JSON.stringify(localStorage)");
+                if (doSite == "null") return;   // a página estava mudando: fica pra próxima entrada
+                await navegador.Profile.ClearBrowsingDataAsync(CoreWebView2BrowsingDataKinds.LocalStorage);
+                await navegador.ExecuteScriptAsync($"for (const [k, v] of Object.entries(JSON.parse({doSite}))) localStorage.setItem(k, v);");
+            }
+            await navegador.CallDevToolsProtocolMethodAsync("Storage.clearDataForOrigin",
+                "{\"origin\":\"https://discord.com\",\"storageTypes\":\"all\"}");
+            // Um por um: o comando acima deixa os cookies de domínio (".discord.com"). E por
+            // último: se o app fechar no meio, a próxima entrada ainda vê que falta limpar.
+            foreach (var c in cookies) navegador.CookieManager.DeleteCookie(c);
+        }
+        // O navegador pode estar fechando junto com o app: a próxima entrada limpa.
+        catch (Exception ex) { LogArquivo.Erro("WebView", $"apagar o login do Discord: {ex.GetType().Name}"); }
     }
 
     // Desloga: limpa a sessão do site (cookie) e volta pra tela de login, sem
@@ -191,17 +270,25 @@ public partial class MainWindow
         SidebarCol.Width = new GridLength(0);
         LoginLoading.Visibility = Visibility.Visible;
         WebView.Visibility = Visibility.Visible;
-        PanelLoot.Visibility = Visibility.Collapsed;
-        PanelDamage.Visibility = Visibility.Collapsed;
-        PanelFame.Visibility = Visibility.Collapsed;
+        EsconderPaineis();   // todos: a tela de bloqueio também tem botão de sair
         // ?to=login pula o pulo extra de cair na home e só depois navegar pro login —
         // fica perceptivelmente mais rápido na troca de tela.
         WebView.CoreWebView2?.Navigate(SiteUrl + "/logout?to=login");
     }
 
+    /// <summary>Abre fora do app, no navegador da pessoa. O teste troca, pra não abrir nada na tela.</summary>
+    public static Action<string> AbrirNoNavegador = url =>
+    {
+        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true })?.Dispose(); }
+        catch (Exception ex) { LogArquivo.Erro("WebView", $"abrir o convite do Discord: {ex.GetType().Name}"); }   // sem navegador padrão, por exemplo
+    };
+
     private static void LogNavegacaoBloqueada(string? uri)
     {
-        string host = System.Uri.TryCreate(uri, System.UriKind.Absolute, out var u) ? u.Host : "?";
-        LogArquivo.Erro("WebView", $"navegação para fora do site bloqueada: {host}");
+        string onde = System.Uri.TryCreate(uri, System.UriKind.Absolute, out var u) ? u.Host : "?";
+        // Do Discord, só o começo do caminho (sem id nenhum): se um dia o login mudar de
+        // endereço, é por aqui que se descobre qual página ficou de fora.
+        if (SiteConfig.EhDoDiscord(uri, out var d)) onde += d.AbsolutePath.Split('/', 3) is { Length: > 1 } p ? "/" + p[1] : "";
+        LogArquivo.Erro("WebView", $"navegação para fora do site bloqueada: {onde}");
     }
 }

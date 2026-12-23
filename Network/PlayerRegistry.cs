@@ -137,7 +137,7 @@ public static class PlayerRegistry
     // O rateio de fama só inclui quem estava por perto na hora da morte — não é o
     // roster completo do grupo. Quem ficou pra trás numa passagem, morreu, ou entrou
     // em combate separado simplesmente não aparece naquela rajada, e reaparece na
-    // seguinte. Nas capturas de 01-05/09 o ShootingStarBR some e volta 4 vezes em 2
+    // seguinte. Nas capturas de 01-05/09 a mesma pessoa some e volta 4 vezes em 2
     // minutos por isso — não entrou e saiu do grupo 4 vezes.
     //
     // Então a janela precisa cobrir o INTERVALO ENTRE APARIÇÕES da mesma pessoa.
@@ -151,7 +151,7 @@ public static class PlayerRegistry
     //
     // Com 60s, 1 em cada 8 intervalos passava do prazo e a pessoa PISCAVA pra fora
     // da lista estando no grupo — que é a queixa original ("o grupo continua sem
-    // aparecer sendo que o Lapreo está no meu grupo"), só que intermitente.
+    // aparecer sendo que o Fulano está no meu grupo"), só que intermitente.
     //
     // O preço de 120s é que quem sai de verdade fica na lista até 2 minutos. Entre
     // esconder o loot de um membro real e mostrar por 2 minutos o de quem saiu, o
@@ -215,189 +215,165 @@ public static class PlayerRegistry
                 _partyMembers.TryRemove(kv.Key, out _);
     }
 
+    /// <summary>Cada evento do jogo vai para o método dele.</summary>
+    /// <remarks>
+    /// É uma fila de <c>if</c>, e não um <c>switch</c>, porque os números são calibrados com o
+    /// app aberto (ver EventOffset) e vários ainda são Unknown.
+    /// </remarks>
     public static void HandleEvent(PhotonEvent evt)
     {
-        // Saiu da tela (Leave, SAT 1: [0]=ObjectId). O jogo REAPROVEITA o número pra
-        // outra coisa que entrar depois — sem esquecer aqui, o próximo dono do número
-        // herdava o nome (e o dano dele ia pra linha de quem já tinha saído) ou ficava
-        // marcado como mob. Desde 18/10/2026. Você mesmo nunca é esquecido.
-        if (evt.EventCode == GameEventCodes.Leave)
-        {
-            if (evt.Parameters.Count <= 3 && evt.Parameters.TryGetValue(0, out var lv) && ToLong(lv) is long saiu
-                && saiu != SelfObjectId)
-            {
-                _byId.TryRemove(saiu, out _);
-                _mobs.TryRemove(saiu, out _);
-                GroupGear.Saiu(saiu);
-            }
-            return;
-        }
-        if ((evt.EventCode == GameEventCodes.FameGain || evt.EventCode == GameEventCodes.SilverGain
-             || evt.EventCode == GameEventCodes.SilverTaken)
-            && evt.Parameters.TryGetValue(0, out var sid) && ToLong(sid) is long self && self > 0)
-        {
-            // ObjectId muda de zona (e pode ser pequeno, tipo 112). Atualizamos sempre,
-            // pra refletir o ObjectId atual do seu personagem na zona em que você está —
-            // é o mesmo que aparece como causador no medidor de dano.
-            SelfObjectId = self;
-            return;
-        }
-        if (evt.EventCode == GameEventCodes.NewMob)
-        {
-            // Ficou desligado até 18/10/2026: a suspeita era que disparava pra QUALQUER
-            // entidade, jogador incluso, e marcava gente como mob (o dano dela sumia do
-            // medidor). O pacote real de 12/10 mostra o formato de mob do SAT
-            // (NewMobEvent): [0]=ObjectId [1]=índice do mob [7]/[8]=posição
-            // [13]=vida [14]=vida máxima — e jogador nunca vem nesse evento, vem no
-            // NewCharacter (29), com nome em texto no [1]. Por isso agora liga, mas só
-            // com o formato inteiro: índice numérico, posição em lista e vida máxima.
-            if (EhNovoMob(evt) && evt.Parameters.TryGetValue(0, out var nm) && ToLong(nm) is long mobId)
-                RegisterMob(mobId);
-            return;
-        }
-        if (evt.EventCode == GameEventCodes.MobSpeak)
-        {
-            // Código 74 é "chat" genérico — dispara pra QUALQUER personagem que fala por
-            // perto, mob ou jogador (confirmado: um jogador colou texto comum no chat e
-            // disparou esse mesmo código). Só é sinal confiável de mob quando [0] é a tag
-            // interna do mob (ex: "@MOB_UNDEAD_PULLER_VETERAN"), não um nome de jogador —
-            // sem esse filtro, qualquer jogador que falasse no chat virava "mob" e o dano
-            // dele desaparecia do Medidor de Dano.
-            // "Começa com @" sozinho não basta — um jogador mencionando alguém no chat
-            // (ex: "@fulano confere isso") também começa com @ e cairia aqui por engano.
-            // Exigir o prefixo real da tag interna do mob evita esse falso positivo.
-            if (evt.Parameters.TryGetValue(0, out var who) && who is string tag
-                && tag.StartsWith("@MOB_", StringComparison.OrdinalIgnoreCase)
-                && evt.Parameters.TryGetValue(4, out var mid) && ToLong(mid) is long m)
-            {
-                RegisterMob(m);
-            }
-            return;
-        }
-        if (evt.EventCode == GameEventCodes.MobKilled)
-        {
-            // Código 166 também é genérico — "alguém morreu", mob OU jogador (confirmado:
-            // disparou pra um jogador real morrendo, com [3]=nome dele, não tag de mob).
-            // Só é sinal confiável de mob quando [3] é a tag interna (ex: "@MOB_..."),
-            // senão um jogador que morresse virava "mob" e o dano dele desaparecia do
-            // Medidor de Dano — mesmo problema que já corrigimos no código 74 (chat).
-            if (evt.Parameters.TryGetValue(3, out var tagObj) && tagObj is string mobTag
-                && mobTag.StartsWith("@MOB_", StringComparison.OrdinalIgnoreCase)
-                && evt.Parameters.TryGetValue(0, out var mid) && ToLong(mid) is long m)
-            {
-                RegisterMob(m);
-            }
-            return;
-        }
-        if (evt.EventCode == GameEventCodes.Move)
-        {
-            // Move dispara várias vezes/seg pra cada jogador por perto, trazendo
-            // [0]=ObjectId e [5]=Nome. Resolve o nome de quem já estava na cena antes do
-            // app abrir (NewCharacter só dispara na entrada), eliminando os "#12345".
-            HandleMoveName(evt);
-            return;
-        }
+        int codigo = evt.EventCode;
+        if (codigo == GameEventCodes.Leave) { EsquecerQuemSaiu(evt); return; }
+        if ((codigo == GameEventCodes.FameGain || codigo == GameEventCodes.SilverGain
+             || codigo == GameEventCodes.SilverTaken) && DescobrirVoce(evt)) return;
+        if (codigo == GameEventCodes.NewMob) { RegistrarMobNovo(evt); return; }
+        if (codigo == GameEventCodes.MobSpeak) { RegistrarMobPelaTag(evt, tagEm: 0, idEm: 4); return; }
+        if (codigo == GameEventCodes.MobKilled) { RegistrarMobPelaTag(evt, tagEm: 3, idEm: 0); return; }
+        // Move dispara várias vezes/seg pra cada jogador por perto, trazendo [0]=ObjectId e
+        // [5]=Nome. Resolve o nome de quem já estava na cena antes do app abrir
+        // (NewCharacter só dispara na entrada), eliminando os "#12345".
+        if (codigo == GameEventCodes.Move) { HandleMoveName(evt); return; }
+        if (EventoDeGrupo(codigo, evt)) return;
+        if (codigo == GameEventCodes.NewCharacter) RegistrarJogador(evt);
+    }
+
+    /// <summary>O número que veio nesse campo do evento; null se não veio ou não é número.</summary>
+    private static long? Numero(PhotonEvent evt, byte campo) =>
+        evt.Parameters.TryGetValue(campo, out var v) ? ToLong(v) : null;
+
+    /// <summary>O texto que veio nesse campo do evento; null se não veio, não é texto ou está vazio.</summary>
+    private static string? Texto(PhotonEvent evt, byte campo) =>
+        evt.Parameters.TryGetValue(campo, out var v) && v is string { Length: > 0 } s ? s : null;
+
+    // Saiu da tela (Leave, SAT 1: [0]=ObjectId). O jogo REAPROVEITA o número pra
+    // outra coisa que entrar depois — sem esquecer aqui, o próximo dono do número
+    // herdava o nome (e o dano dele ia pra linha de quem já tinha saído) ou ficava
+    // marcado como mob. Desde 18/10/2026. Você mesmo nunca é esquecido.
+    private static void EsquecerQuemSaiu(PhotonEvent evt)
+    {
+        if (evt.Parameters.Count > 3 || Numero(evt, 0) is not long saiu || saiu == SelfObjectId) return;
+        _byId.TryRemove(saiu, out _);
+        _mobs.TryRemove(saiu, out _);
+        GroupGear.Saiu(saiu);
+    }
+
+    // Fama e prata são do SEU personagem. O ObjectId muda de zona (e pode ser pequeno,
+    // tipo 112): atualizamos sempre, pra refletir o atual na zona em que você está —
+    // é o mesmo que aparece como causador no medidor de dano.
+    private static bool DescobrirVoce(PhotonEvent evt)
+    {
+        if (Numero(evt, 0) is not long eu || eu <= 0) return false;
+        SelfObjectId = eu;
+        return true;
+    }
+
+    // Ficou desligado até 18/10/2026: a suspeita era que disparava pra QUALQUER
+    // entidade, jogador incluso, e marcava gente como mob (o dano dela sumia do
+    // medidor). O pacote real de 12/10 mostra o formato de mob do SAT
+    // (NewMobEvent): [0]=ObjectId [1]=índice do mob [7]/[8]=posição
+    // [13]=vida [14]=vida máxima — e jogador nunca vem nesse evento, vem no
+    // NewCharacter (29), com nome em texto no [1]. Por isso agora liga, mas só
+    // com o formato inteiro: índice numérico, posição em lista e vida máxima.
+    private static void RegistrarMobNovo(PhotonEvent evt)
+    {
+        if (EhNovoMob(evt) && Numero(evt, 0) is long mob) RegisterMob(mob);
+    }
+
+    // MobSpeak (74) e MobKilled (166) são genéricos: "alguém falou" e "alguém morreu", mob
+    // OU jogador (confirmado nos dois: um jogador colou texto comum no chat, outro morreu e
+    // veio com o nome no [3]). Só é sinal confiável de mob quando o texto é a tag interna
+    // dele (ex: "@MOB_UNDEAD_PULLER_VETERAN"). Sem esse filtro, o jogador virava "mob" e o
+    // dano dele desaparecia do Medidor de Dano. "Começa com @" sozinho não basta — um
+    // jogador mencionando alguém no chat (ex: "@fulano confere isso") também começa com @.
+    private static void RegistrarMobPelaTag(PhotonEvent evt, byte tagEm, byte idEm)
+    {
+        if (Texto(evt, tagEm) is string tag && tag.StartsWith("@MOB_", StringComparison.OrdinalIgnoreCase)
+            && Numero(evt, idEm) is long mob)
+            RegisterMob(mob);
+    }
+
+    /// <summary>Entradas e saídas do seu grupo. True: não há mais nada a fazer com este evento.</summary>
+    // IsCalibrated na frente de todos: só o rateio está calibrado, os outros três são
+    // Unknown e NÃO RODAM HOJE. Sem a guarda, se alguém devolvesse o Unknown pra -1, TODO
+    // pacote de transporte do Photon casaria aqui e o roster voltaria a se encher de gente
+    // que só passou na tela (ver GameEventCodes).
+    private static bool EventoDeGrupo(int codigo, PhotonEvent evt)
+    {
         if (GameEventCodes.IsCalibrated(GameEventCodes.PartyInviteAccepted)
-            && evt.EventCode == GameEventCodes.PartyInviteAccepted)
+            && codigo == GameEventCodes.PartyInviteAccepted)
         {
-            // Também não roda hoje (Unknown). O IsCalibrated na frente é o que impede
-            // este bloco de voltar a casar com pacote de transporte se alguém devolver
-            // o Unknown pra -1 sem perceber a colisão.
-            if (evt.Parameters.TryGetValue(0, out var p1) && p1 is string acceptedName && acceptedName.Length > 0
-                && evt.Parameters.TryGetValue(1, out var acc) && acc is bool ok && ok)
-            {
-                MarcarNoGrupo(acceptedName);
-            }
-            return;
+            if (Texto(evt, 0) is string entrou && evt.Parameters.TryGetValue(1, out var aceitou) && aceitou is true)
+                MarcarNoGrupo(entrou);
+            return true;
         }
         // Rateio de fama do grupo (279 no formato de rateio, não no de loot).
         // Calibrado em 01/09/2026 — ver GameEventCodes.PartyFameShare pra prova.
         // Fica ANTES do PartyMemberStatus porque hoje é a ÚNICA fonte de roster
         // que funciona; o 104 está Unknown desde que se mostrou proximidade.
         if (GameEventCodes.IsCalibrated(GameEventCodes.PartyFameShare)
-            && evt.EventCode == GameEventCodes.PartyFameShare
+            && codigo == GameEventCodes.PartyFameShare
             && EhRateioDeGrupo(evt)
-            && evt.Parameters.TryGetValue(2, out var pf) && pf is string nomeRateio
-            && nomeRateio.Length > 0)
+            && Texto(evt, 2) is string nomeRateio)
         {
             MarcarNoGrupo(nomeRateio);
             // Sem return: o mesmo evento ainda é o feed de loot social, e quem
             // consome GrabbedLoot precisa continuar recebendo.
         }
-
-        // IsCalibrated na frente, como nos outros dois blocos de party. Era o único
-        // sem a guarda: enquanto PartyMemberStatus valia 104 isso não fazia diferença,
-        // mas em 29/08 ele voltou pra Unknown (104 é proximidade, não grupo — ver
-        // GameEventCodes) e sem a guarda este bloco viraria a armadilha que o próprio
-        // comentário do Unknown descreve: se alguém devolvesse o sentinela pra -1,
-        // TODO pacote de transporte do Photon casaria aqui e o roster voltaria a se
-        // encher de gente que só passou na tela.
-        //
-        // O índice [1]=nome é herança do 104 e NÃO vale pro evento real de grupo,
-        // que ainda não foi encontrado. Conferir antes de tirar o Unknown.
+        // O índice [1]=nome é herança do 104 (proximidade, não grupo) e NÃO vale pro evento
+        // real de grupo, que ainda não foi encontrado. Conferir antes de tirar o Unknown.
         if (GameEventCodes.IsCalibrated(GameEventCodes.PartyMemberStatus)
-            && evt.EventCode == GameEventCodes.PartyMemberStatus)
+            && codigo == GameEventCodes.PartyMemberStatus)
         {
-            if (evt.Parameters.TryGetValue(1, out var p2) && p2 is string statusName && statusName.Length > 0)
-            {
-                MarcarNoGrupo(statusName);
-            }
-            return;
+            if (Texto(evt, 1) is string visto) MarcarNoGrupo(visto);
+            return true;
         }
+        // Estava mapeado como 182, e a captura de 07/08 mostrou que 182 é MOVIMENTO, com o
+        // nome do próprio jogador. O corpo antigo chamava MarcarNoGrupo, ou seja, marcava
+        // PRESENÇA num evento chamado "saiu": calibrado, prenderia no grupo quem já saiu.
+        // O índice [2]=nome é herança do 182 e NÃO está confirmado: quando o party_diag.txt
+        // mostrar uma expulsão, conferir o índice antes de tirar o Unknown.
         if (GameEventCodes.IsCalibrated(GameEventCodes.PartyMemberLeft)
-            && evt.EventCode == GameEventCodes.PartyMemberLeft)
+            && codigo == GameEventCodes.PartyMemberLeft)
         {
-            // NÃO RODA HOJE: PartyMemberLeft está Unknown (ver GameEventCodes). Estava
-            // mapeado como 182, e a captura de 07/08 mostrou que 182 é MOVIMENTO —
-            // coordenadas x,y com o nome do próprio jogador, repetidas dezenas de vezes.
-            //
-            // O corpo antigo chamava MarcarNoGrupo, ou seja, marcava PRESENÇA num
-            // evento chamado "saiu". Aquilo era a resposta certa pro 182 (que não é
-            // saída nenhuma), mas virava armadilha pra quem calibrasse o código de
-            // verdade depois: o evento de saída marcaria a pessoa como presente, e o
-            // filtro "Só meu grupo" ficaria preso em quem já saiu. Por isso o corpo
-            // agora faz o que o nome diz, atrás do IsCalibrated.
-            //
-            // O índice [2]=nome é herança do 182 e NÃO está confirmado pro evento real.
-            // Quando o party_diag.txt mostrar uma expulsão, conferir o índice antes de
-            // tirar o Unknown.
-            if (evt.Parameters.TryGetValue(2, out var p3) && p3 is string saiu && saiu.Length > 0)
-            {
-                _partyMembers.TryRemove(saiu, out _);
-            }
-            return;
+            if (Texto(evt, 2) is string saiu) _partyMembers.TryRemove(saiu, out _);
+            return true;
         }
-        if (evt.EventCode != GameEventCodes.NewCharacter) return;
-        if (!evt.Parameters.TryGetValue(0, out var idObj) || ToLong(idObj) is not long id) return;
+        return false;
+    }
+
+    /// <summary>NewCharacter: alguém apareceu na tela, com nome, guild e equipamento.</summary>
+    private static void RegistrarJogador(PhotonEvent evt)
+    {
+        if (Numero(evt, 0) is not long id) return;
 
         var info = new PlayerInfo();
         if (evt.Parameters.TryGetValue(1, out var n)) info.Name = n?.ToString() ?? "";
         if (evt.Parameters.TryGetValue(8, out var g)) info.Guild = g?.ToString() ?? "";
         if (evt.Parameters.TryGetValue(40, out var eq) && eq is not null) info.MainHand = FirstEquip(eq);
         DiagLogNewCharacter(evt, id, info);   // calibração: ver se [1]/[8]/[40] batem com o jogo real
-        if (info.Name.Length > 0)
-        {
-            bool isNewId = !_byId.ContainsKey(id);
-            _byId[id] = info;
-            if (isNewId) _byIdOrder.Enqueue(id);
-            TrimOldest(_byId, _byIdOrder, 20000);
-            if (info.Guild.Length > 0)
-            {
-                bool isNewName = !_nameToGuild.ContainsKey(info.Name);
-                if (!_nameToGuild.TryGetValue(info.Name, out var antiga) || antiga != info.Guild)
-                    System.Threading.Interlocked.Increment(ref _versaoGuildas);
-                _nameToGuild[info.Name] = info.Guild;
-                if (isNewName) _nameToGuildOrder.Enqueue(info.Name);
-                TrimOldest(_nameToGuild, _nameToGuildOrder, 20000);
-            }
-        }
+        if (info.Name.Length == 0) return;
+
+        bool isNewId = !_byId.ContainsKey(id);
+        _byId[id] = info;
+        if (isNewId) _byIdOrder.Enqueue(id);
+        TrimOldest(_byId, _byIdOrder, 20000);
+        if (info.Guild.Length > 0) GuardarGuild(info.Name, info.Guild);
+    }
+
+    private static void GuardarGuild(string nome, string guild)
+    {
+        bool isNewName = !_nameToGuild.TryGetValue(nome, out var antiga);
+        if (isNewName || antiga != guild) System.Threading.Interlocked.Increment(ref _versaoGuildas);
+        _nameToGuild[nome] = guild;
+        if (isNewName) _nameToGuildOrder.Enqueue(nome);
+        TrimOldest(_nameToGuild, _nameToGuildOrder, 20000);
     }
 
     // Diagnóstico de calibração: grava TODO NewCharacter recebido (até 300), com todos os
     // parâmetros crus, pra comparar com quem realmente apareceu na tela. Se o nome de um
     // amigo visível não aparecer aqui, o evento não chegou (perda de pacote/filtro errado);
     // se aparecer com [1] vazio/estranho, o índice do nome mudou e precisa ser recalibrado.
-    // Arquivo: %LocalAppData%\XnomercyApp\newchar_diag.txt
+    // Arquivo: newchar_diag.txt, na pasta de dados
     private static int _diagCount;
     private static readonly object _diagLock = new();
     [System.Diagnostics.Conditional("DEBUG")]

@@ -18,7 +18,11 @@ public partial class MainWindow
     private void RefreshMapas()
     {
         var runs = _mapas.Runs();
-        TxtRunsVazio.Visibility = runs.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        var visitas = _mapas.Visitas();
+        bool vazia = runs.Count == 0 && visitas.Count == 0;
+        VazioMapas.Visibility = vazia ? Visibility.Visible : Visibility.Collapsed;
+        CheioMapas.Visibility = vazia ? Visibility.Collapsed : Visibility.Visible;
+        TxtRunsVazio.Visibility = runs.Count == 0 ? Visibility.Visible : Visibility.Collapsed;   // só mapa, sem run
         ListRuns.ItemsSource = runs.Select(r => new MapaLinha
         {
             Titulo = $"{r.Tipo} · {r.Salas} sala{(r.Salas == 1 ? "" : "s")}" + (r.FimUtc == null ? " · EM ANDAMENTO" : ""),
@@ -26,7 +30,7 @@ public partial class MainWindow
             Numeros = Ganhos(r.Fama, r.Prata, r.Loot, r.Itens, r.InicioUtc, r.FimUtc),
         }).ToList();
 
-        ListMapas.ItemsSource = _mapas.Visitas().Take(80).Select(v => new MapaLinha
+        ListMapas.ItemsSource = visitas.Take(80).Select(v => new MapaLinha
         {
             Titulo = v.Nome + (v.FimUtc == null ? " · você está aqui" : ""),
             Detalhe = Periodo(v.InicioUtc, v.FimUtc) + (v.Mobs > 0 ? $" · {v.Mobs} mobs" : ""),

@@ -194,6 +194,15 @@ if _pcl.exists():
            'o log de calibracao ignora os codigos ja descartados'
            + (f' faltam {_faltando}' if _faltando else ''))
 
+# 7. O leitor de eventos era UM metodo de 177 linhas com nove assuntos. Dividido em
+#    22/12/2026 (o harness_calibracao roda cada parte); nenhum metodo volta a crescer assim.
+_reg = (BASE / 'PlayerRegistry.cs').read_text(encoding='utf-8')
+_metodos = {m.group(1): m.group(0).count('\n') + 1 for m in re.finditer(
+    r'^    (?:public|private) static [^=;\n]*?(\w+)\([^;{\n]*\)\n    \{\n.*?^    \}$', _reg, re.S | re.M)}
+_maior = max(_metodos, key=_metodos.get, default='')
+checar(len(_metodos) > 10, f'medi os metodos do PlayerRegistry ({len(_metodos)})')
+checar(_metodos.get(_maior, 0) <= 60, f'nenhum metodo do PlayerRegistry passa de 60 linhas ({_maior} tem {_metodos.get(_maior)})')
+
 nao_calibrados = sorted(n for n, v in props.items() if v == 'Unknown')
 print(f'   {len(props)} codigos | {len(calibrados)} calibrados | '
       f'{len(nao_calibrados)} nao calibrados')

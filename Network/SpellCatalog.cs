@@ -29,9 +29,11 @@ public static class SpellCatalog
 
     private static string CachePath => System.IO.Path.Combine(XnomercyApp.Network.PastaDados.Raiz, "spells_cache.xml");
 
-    public static async Task EnsureLoadedAsync()
+    // Task.Run: a leitura dos 9 MB de XML não pode rodar na thread da janela (ver ItemCatalog).
+    public static Task EnsureLoadedAsync() => _loaded ? Task.CompletedTask : Task.Run(CarregarAsync);
+
+    private static async Task CarregarAsync()
     {
-        if (_loaded) return;
         await _lock.WaitAsync();
         try
         {

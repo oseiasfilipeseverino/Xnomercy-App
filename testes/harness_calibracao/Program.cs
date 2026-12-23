@@ -99,5 +99,51 @@ EventOffset.Arquivo = null;
 File.Delete(arqN);
 File.Delete(arqN + ".bak");
 EventOffset.Reset();
+
+// O leitor era um metodo so', com nove assuntos; foi dividido em 22/12/2026. Cada um aqui.
+Console.WriteLine("\n-- 7. cada evento do jogo no seu lugar (PlayerRegistry)");
+void Chegou(int code, Dictionary<byte, object?> p) => PlayerRegistry.HandleEvent(Ev(code, p));
+Chegou(74, new() { [0] = "@MOB_UNDEAD_PULLER_VETERAN", [4] = 901L });
+Chegou(74, new() { [0] = "Fulano", [4] = 902L });
+Chegou(74, new() { [0] = "@fulano confere isso", [4] = 903L });
+Checar(PlayerRegistry.IsMob(901) && !PlayerRegistry.IsMob(902) && !PlayerRegistry.IsMob(903), "quem fala: so a tag interna diz que e' mob (jogador e '@fulano' nao)");
+Chegou(166, new() { [3] = "@mob_keeper_giant", [0] = 904L });
+Chegou(166, new() { [3] = "Fulano", [0] = 905L });
+Checar(PlayerRegistry.IsMob(904) && !PlayerRegistry.IsMob(905), "quem morre: idem, com a tag em outro campo");
+
+var quemSouEu = new List<long?>();
+foreach (var (code, id) in new[] { (82, 4001L), (81, 4002L), (62, 4003L), (82, 0L) })
+{
+    Chegou(code, new() { [0] = id });
+    quemSouEu.Add(PlayerRegistry.SelfObjectId);
+}
+Checar(quemSouEu.SequenceEqual(new long?[] { 4001, 4002, 4003, 4003 }), $"fama e prata dizem qual numero e' voce; zero nao troca ({string.Join(" ", quemSouEu)})");
+
+int versao = PlayerRegistry.VersaoGuildas;
+PlayerRegistry.HandleEvent(Jogador(29, 950, "Novato"));
+Checar(PlayerRegistry.Get(950) is { Name: "Novato", Guild: "XNoMercy", MainHand: 1 } && PlayerRegistry.GuildOfName("novato") == "XNoMercy", "quem aparece: nome, guild e arma");
+PlayerRegistry.HandleEvent(Jogador(29, 950, "Novato"));
+Checar(PlayerRegistry.VersaoGuildas == versao + 1, $"a tela so refiltra quando a guild muda ({PlayerRegistry.VersaoGuildas - versao} vez)");
+Chegou(29, new() { [0] = 952L, [8] = "XNoMercy" });
+Checar(PlayerRegistry.Get(952) == null, "sem nome, nao entra");
+Chegou(30, new() { [0] = 950L, [5] = "Outro" });
+Chegou(30, new() { [0] = 951L, [5] = "DeAntes" });
+Checar(PlayerRegistry.NameOf(950) == "Novato" && PlayerRegistry.GuildOf(950) == "XNoMercy" && PlayerRegistry.NameOf(951) == "DeAntes",
+       "quem anda: da nome a quem ja estava na tela, sem mexer em quem ja tem");
+
+PartyTracker.Limpar();
+Chegou(279, new() { [0] = 1L, [2] = "Companheiro", [3] = true, [5] = 12159299 });
+Chegou(279, new() { [0] = 1L, [1] = "@MOB_KEEPER_GIANT", [2] = "Estranho", [4] = 199, [5] = 1 });
+Checar(PlayerRegistry.IsInParty("Companheiro") && !PlayerRegistry.IsInParty("Estranho"), "rateio de fama marca o grupo; loot de mob, no mesmo numero, nao");
+PlayerRegistry.HandleEvent(new PhotonEvent(1, new() { [0] = "Transporte", [1] = "Transporte", [2] = "Companheiro" }));
+Checar(!PlayerRegistry.IsInParty("Transporte") && PlayerRegistry.IsInParty("Companheiro"), "pacote interno do Photon (sem numero) nao casa com codigo ainda desconhecido");
+(GameEventCodes.PartyInviteAccepted, GameEventCodes.PartyMemberStatus, GameEventCodes.PartyMemberLeft) = (9001, 9002, 9003);
+Chegou(9001, new() { [0] = "Convidada", [1] = true });
+Chegou(9001, new() { [0] = "Recusou", [1] = false });
+Chegou(9002, new() { [1] = "Vista" });
+Chegou(9003, new() { [2] = "Companheiro" });
+(GameEventCodes.PartyInviteAccepted, GameEventCodes.PartyMemberStatus, GameEventCodes.PartyMemberLeft) = (GameEventCodes.Unknown, GameEventCodes.Unknown, GameEventCodes.Unknown);
+Checar(PlayerRegistry.IsInParty("Convidada") && !PlayerRegistry.IsInParty("Recusou") && PlayerRegistry.IsInParty("Vista") && !PlayerRegistry.IsInParty("Companheiro"),
+       "no dia em que os tres forem calibrados: aceitou entra, recusou nao, visto entra, saiu sai");
 Console.WriteLine(falhas == 0 ? "\nOK: calibracao dos numeros baixos e Leave" : $"\nFALHOU: {falhas}");
 return falhas == 0 ? 0 : 1;

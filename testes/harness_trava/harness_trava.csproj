@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Os testes usam a pasta temporaria, nunca a de verdade, e reprovam se uma delas mudar. Roda
+    antes de todos no rodar.ps1. So le o que a DLL devolve; o que ele grava e apaga sao iscas
+    dele mesmo, na temporaria.
+
+    Precisa do app compilado antes:
+        dotnet build -c Release          (na pasta do app)
+        dotnet run -c Release            (nesta pasta)
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <NoWarn>MSB3277</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="XnomercyApp">
+      <HintPath>..\..\bin\Release\net10.0-windows\XnomercyApp.dll</HintPath>
+    </Reference>
+  </ItemGroup>
+</Project>

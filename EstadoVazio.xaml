@@ -1,0 +1,18 @@
+<UserControl x:Class="XnomercyApp.EstadoVazio"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- Aba sem nada ainda (22/12/2026): desenho, título, uma frase e o botão do próximo passo.
+         A frase e o botão mudam com a captura: ver EstadoVazio.xaml.cs. -->
+    <StackPanel MaxWidth="380">
+        <Path x:Name="Desenho" Width="44" Height="44" Stretch="Uniform" Stroke="{StaticResource Ouro}" StrokeThickness="1.5"
+              StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" HorizontalAlignment="Center"/>
+        <TextBlock x:Name="TxtTitulo" Foreground="{StaticResource Creme}" FontFamily="{StaticResource FontHead}" FontSize="19" FontWeight="Bold"
+                   Margin="0,8,0,0" TextAlignment="Center" TextWrapping="Wrap"/>
+        <TextBlock x:Name="TxtFrase" Foreground="{StaticResource Texto2}" FontSize="15" Margin="0,8,0,0" TextAlignment="Center" TextWrapping="Wrap"/>
+        <Button x:Name="BtnIniciar" Style="{StaticResource BotaoOuro}" Click="BtnIniciar_Click" Margin="0,8,0,0"/>
+        <Button x:Name="BtnAjuda" Click="BtnAjuda_Click" MinHeight="44" Margin="0,8,0,0" Background="Transparent" Foreground="{StaticResource OuroClaro}"
+                HorizontalAlignment="Center" VerticalContentAlignment="Center">
+            <TextBlock Text="A captura está ligada e nada aparece?" FontSize="15" TextDecorations="Underline"/>
+        </Button>
+    </StackPanel>
+</UserControl>

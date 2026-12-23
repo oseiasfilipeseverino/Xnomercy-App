@@ -19,11 +19,12 @@ namespace XnomercyApp.Network;
 ///   - nomes de jogador e de guild: viram apelidos fixos (Nome1, Nome2...) — o mesmo
 ///     nome vira sempre o mesmo apelido, pra o teste ainda ver "o mesmo jogador";
 ///     o seu vira "Voce";
-///   - GUIDs (16 bytes): viram GUIDs falsos, também fixos por sessão;
+///   - GUIDs (16 bytes, ou escritos em texto): viram GUIDs falsos, também fixos por sessão;
+///   - número da conta de quem joga no console: vira apelido, como um nome;
 ///   - qualquer texto com espaço (frase): vira "&lt;texto N&gt;";
 ///   - chat (73/74/75): não é guardado.
 /// Fica: números, IDs de item ("T6_PLANKS@1"), tags de mob ("@MOB_..."), índices de
-/// mapa, tipos de carta do mercado e anúncios do mercado (sem o nome do vendedor).
+/// mapa, tipos de carta do mercado e anúncios do mercado (sem nome nem id do vendedor).
 /// </summary>
 public static class SessaoGravada
 {
@@ -169,23 +170,36 @@ public static class SessaoGravada
         };
     }
 
-    /// <summary>Troca nome por apelido, GUID por GUID falso, frase por "&lt;texto&gt;".</summary>
+    /// <summary>
+    /// Troca nome por apelido, GUID por GUID falso, frase por "&lt;texto&gt;". O harness_sessoes
+    /// confere isto e reprova arquivo de testes/sessoes/ que ainda identifique alguém.
+    /// </summary>
     public sealed class Anonimizador
     {
         private readonly Dictionary<string, string> _nomes = new(StringComparer.Ordinal);
         private readonly Dictionary<string, byte[]> _guids = new(StringComparer.Ordinal);
-        private static readonly Regex NomeNoJson = new("\"(SellerName|BuyerName|Name|PlayerName)\"\\s*:\\s*\"([^\"]*)\"", RegexOptions.Compiled);
+        private static readonly Regex TextoNoJson = new("\"([^\"]+)\"\\s*:\\s*\"([^\"]*)\"", RegexOptions.Compiled);
+        private static readonly Regex GuidEmTexto = new("[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}", RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
         public void Limpar() { _nomes.Clear(); _guids.Clear(); }
 
         public string Texto(string s)
         {
             if (s.Length == 0) return s;
-            if (s.Contains('{'))   // anúncio do mercado em JSON: mantém, sem nomes
-                return NomeNoJson.Replace(s, m => $"\"{m.Groups[1].Value}\":\"{Apelido(m.Groups[2].Value)}\"");
+            // JSON do jogo (anúncio do mercado, duelo): cada texto passa por aqui. Até 21/12/2026
+            // só 4 campos conhecidos passavam: o id do vendedor e os nomes do duelo iam junto.
+            if (s.Contains('{'))
+                return TextoNoJson.Replace(s, m => m.Groups[1].Value is "AuctionType" or "Expires" or "reason"
+                    ? m.Value : $"\"{m.Groups[1].Value}\":\"{Texto(m.Groups[2].Value)}\"");
             if (s.Any(char.IsWhiteSpace)) return $"<texto {s.Length}>";
+            if (GuidEmTexto.IsMatch(s))
+                return GuidEmTexto.Replace(s, m => new Guid(Bytes(new Guid(m.Value).ToByteArray())).ToString());
             // Identificador do jogo: item, tag de mob, mapa, tipo de carta, carta do mercado.
-            if (s.Contains('_') || s.Contains('@') || s.Contains('|') || s.All(c => char.IsDigit(c) || c == '-' || c == '.')) return s;
+            // Nome de guild também aceita "_", mas o do jogo é em maiúsculas (menos "10x10").
+            // Número com 10 algarismos ou mais é a conta de quem joga no console, não um mapa.
+            if (s.Contains('@') || s.Contains('|')
+                || (s.Contains('_') && !Regex.IsMatch(s, "[a-z]{2}"))
+                || (s.All(c => char.IsDigit(c) || c == '-' || c == '.') && s.Count(char.IsDigit) < 10)) return s;
             return Apelido(s);
         }
 

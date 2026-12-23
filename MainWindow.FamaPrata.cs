@@ -55,11 +55,11 @@ public partial class MainWindow
         long maxSilver = Math.Max(_sessionSamples.Max(s => s.Silver), 1);
         int n = _sessionSamples.Count;
 
-        System.Windows.Shapes.Polyline MakeLine(Func<(DateTime At, long Fame, long Silver), long> sel, long max, string hex)
+        System.Windows.Shapes.Polyline MakeLine(Func<(DateTime At, long Fame, long Silver), long> sel, long max, System.Windows.Media.Brush cor)
         {
             var pl = new System.Windows.Shapes.Polyline
             {
-                Stroke = B(hex),
+                Stroke = cor,
                 StrokeThickness = 1.6,
                 StrokeLineJoin = System.Windows.Media.PenLineJoin.Round,
             };
@@ -71,8 +71,8 @@ public partial class MainWindow
             }
             return pl;
         }
-        canvas.Children.Add(MakeLine(s => s.Fame, maxFame, "#E77D78"));
-        canvas.Children.Add(MakeLine(s => s.Silver, maxSilver, "#E6D3AE"));
+        canvas.Children.Add(MakeLine(s => s.Fame, maxFame, Cores.VermelhoTexto));
+        canvas.Children.Add(MakeLine(s => s.Silver, maxSilver, Cores.Creme));
         var span = _sessionSamples[^1].At - _sessionSamples[0].At;
         TxtSessionChartHint.Text =
             $"{n} amostras · {span.TotalMinutes:0}min · pico fama {maxFame:N0} · pico prata {maxSilver:N0}";
@@ -107,6 +107,11 @@ public partial class MainWindow
         _mobKillRows.Clear();
         foreach (var (name, kills, perHour) in _killTracker.Snapshot())
             _mobKillRows.Add(new MobKillRowDisplay { Name = name, Kills = kills, KillsPerHour = perHour.ToString("0.0") });
+        ListMobKills.Visibility = _mobKillRows.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+
+        bool vazia = _fameTracker.TotalFame == 0 && _fameTracker.TotalYellowFame == 0 && _fameTracker.TotalSilver == 0
+                     && _mobKillRows.Count == 0 && partes.Count == 0;
+        VazioFama.Visibility = vazia ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void BtnFameReset_Click(object sender, RoutedEventArgs e)

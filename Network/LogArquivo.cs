@@ -3,11 +3,11 @@ using System.IO;
 namespace XnomercyApp.Network;
 
 /// <summary>
-/// Anexa uma linha aos logs do app em %LocalAppData%\XnomercyApp (29/10/2026, A-10).
+/// Anexa uma linha aos logs do app, na pasta de dados (PastaDados.cs; 29/10/2026, A-10).
 ///
 /// errors.log e adaptadores.log só cresciam: cada erro e cada início de captura
 /// somava linhas, sem fim, num arquivo que a pessoa manda pra liderança quando
-/// algo dá errado. Passando de <see cref="TetoBytes"/>, o atual vira "nome.1"
+/// algo dá errado (diag_samples.txt e update_check.log também, até 22/12/2026). Passando de <see cref="TetoBytes"/>, o atual vira "nome.1"
 /// (substituindo o .1 anterior) e o log recomeça — fica no máximo o dobro do teto.
 /// Nunca levanta: log não pode derrubar quem está logando.
 /// </summary>

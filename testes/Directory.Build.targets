@@ -1,0 +1,10 @@
+<Project>
+  <!-- Vale para todo teste desta pasta, sem precisar pedir: a trava que impede um teste de
+       tocar nos dados de verdade de quem roda (TravaDados.cs). -->
+  <PropertyGroup Condition="'$(PastaPropria)' == 'true'">
+    <DefineConstants>$(DefineConstants);PASTA_PROPRIA</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(MSBuildThisFileDirectory)TravaDados.cs" Link="TravaDados.cs" />
+  </ItemGroup>
+</Project>

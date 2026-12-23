@@ -6,8 +6,8 @@
       <requestedPrivileges xmlns="urn:schemas-microsoft-com:asm.v3">
         <!-- "requireAdministrator" aqui quebra o instalador do Velopack (ele tenta abrir
              o app recém-instalado sem ser admin, e dá erro "operação requer elevação").
-             A auto-elevação fica em código (Program.cs), que roda DEPOIS dos ganchos do
-             Velopack — assim o instalador funciona normal e o app ainda sempre abre admin. -->
+             E o app nem precisa: ele abre comum e só pede administrador ao ligar a
+             captura sem o Npcap (Elevacao.cs, 21/12/2026). -->
         <requestedExecutionLevel level="asInvoker" uiAccess="false"/>
       </requestedPrivileges>
     </security>

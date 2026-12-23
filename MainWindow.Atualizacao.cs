@@ -51,14 +51,8 @@ public partial class MainWindow
             // localmente — antes, se o update quebrasse de forma PERSISTENTE (token/URL
             // do GitHub mudou, repo virou privado), não havia como diagnosticar nem
             // localmente nem remotamente por que ninguém recebia atualização.
-            try
-            {
-                var dir = XnomercyApp.Network.PastaDados.Raiz;
-                System.IO.Directory.CreateDirectory(dir);
-                System.IO.File.AppendAllText(System.IO.Path.Combine(dir, "update_check.log"),
-                    $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {ex.GetType().Name}: {ex.Message}\n");
-            }
-            catch { /* não há o que fazer se nem o log grava */ }
+            XnomercyApp.Network.LogArquivo.Anexar("update_check.log",   // com teto de tamanho
+                $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {ex.GetType().Name}: {ex.Message}\n");
         }
     }
 

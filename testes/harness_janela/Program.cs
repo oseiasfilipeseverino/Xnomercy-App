@@ -131,6 +131,33 @@ var t = new Thread(() =>
     Checar(Fila() == 2 && System.IO.File.Exists(arqEnergia), $"sem login no site: continua na fila e no disco pra tentar de novo ({Fila()})");
     EnviarCom(200, "{\"novos\":2,\"repetidos\":0,\"status\":200}");
     Checar(Fila() == 0 && !System.IO.File.Exists(arqEnergia), $"site aceitou: sai da fila e do disco ({Fila()})");
+
+    // O registro chega em paginas e cada uma grava de novo, entao a versao anterior vai pro
+    // .bak. Com o site aceitando, so o principal era apagado: ao abrir, o app lia o .bak e
+    // mandava tudo outra vez (22/12/2026).
+    MainWindow AbrirDeNovo(out int naFila)
+    {
+        var outra = new MainWindow();
+        naFila = ((System.Collections.ICollection)typeof(MainWindow).GetField("_energiaAuto", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(outra)!).Count;
+        return outra;
+    }
+    void LerEmPaginas()
+    {
+        foreach (var pagina in ent) lida.Invoke(w, new object[] { new List<GuildEnergyLog.Entrada> { pagina }, true });
+        Bombear();
+    }
+    LerEmPaginas();
+    bool tinhaBak = System.IO.File.Exists(arqEnergia + ".bak");
+    AbrirDeNovo(out int guardada);
+    Checar(tinhaBak && guardada == 2, $"fechou antes de enviar: ao abrir, a fila volta inteira ({guardada})");
+    EnviarCom(200, "{\"novos\":2,\"repetidos\":0,\"status\":200}");
+    var reaberto = AbrirDeNovo(out int velha);
+    int mandouDeNovo = 0;
+    postar.SetValue(reaberto, new Func<IReadOnlyCollection<GuildEnergyLog.Entrada>, Task<(int, string)>>(l => { mandouDeNovo += l.Count; return Task.FromResult((200, "{\"novos\":0,\"repetidos\":1,\"status\":200}")); }));
+    var envio = (Task)enviar.Invoke(reaberto, null)!;   // o que o relogio de 2 minutos faz
+    while (!envio.IsCompleted) Bombear();
+    Checar(velha == 0 && mandouDeNovo == 0, $"site ja aceitou: ao abrir de novo, nada velho na fila nem mandado outra vez (fila {velha}, mandou {mandouDeNovo})");
+    Checar(!System.IO.File.Exists(arqEnergia) && !System.IO.File.Exists(arqEnergia + ".bak"), "e nao sobra copia da fila no disco");
     lida.Invoke(w, new object[] { ent, true });
     Bombear();
     // 400 do CSRF vem como pagina HTML (sem "error"): NAO e' dado invalido, fica na fila (29/10/2026)
@@ -138,8 +165,136 @@ var t = new Thread(() =>
     Checar(Fila() == 2 && System.IO.File.Exists(arqEnergia), $"400 sem resposta do proprio site (CSRF): continua na fila e no disco ({Fila()})");
     EnviarCom(400, "{\"error\":\"Nenhum registro recebido.\",\"status\":400}");
     Checar(Fila() == 0, $"400 do proprio site (lote invalido): sai da fila ({Fila()})");
-    lida.Invoke(w, new object[] { ent, true });
-    Bombear();
+
+    // Recusada, a energia sai da fila e nunca mais vai sozinha: a pessoa TEM que ver. O aviso
+    // sumia em 10 s, sem ir pro errors.log, e quem estava no jogo nao ficava sabendo (22/12/2026).
+    const string motivo = "há valor acima de 20.000 ou data impossível. Nada foi gravado.";
+    const string recusa = "{\"error\":\"" + motivo + "\",\"status\":400}", aceito = "{\"novos\":1,\"repetidos\":0,\"status\":200}";
+    var btnEnviar = (Button)w.FindName("BtnEnergiaEnviar");
+    var btnFechar = (Button)w.FindName("BtnEnergiaIgnorar");
+    var duvida = new List<GuildEnergyLog.Entrada> { new("Terceiro", 5, new DateTime(2026, 10, 18, 21, 0, 0, DateTimeKind.Utc)) };
+    // O relogio que esconde os avisos curtos, acelerado: 10 s viram 50 ms.
+    ((System.Windows.Threading.DispatcherTimer)Campo("_energiaEsconderAviso")).Interval = TimeSpan.FromMilliseconds(50);
+    void Esperar() { for (var ate = DateTime.UtcNow.AddMilliseconds(400); DateTime.UtcNow < ate; Thread.Sleep(10)) Bombear(); }
+    // Pela fila da janela, como o clique de verdade: e' por ela que o await do envio volta.
+    void Clicar(Button b)
+    {
+        w.Dispatcher.BeginInvoke(new Action(() => b.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent))));
+        Bombear();
+    }
+    void Ler(List<GuildEnergyLog.Entrada> l, bool certeza) { lida.Invoke(w, new object[] { l, certeza }); Bombear(); }
+    void SiteResponde(Func<IReadOnlyCollection<GuildEnergyLog.Entrada>, Task<(int, string)>> f) => postar.SetValue(w, f);
+    bool NaTela(string trecho) => banner.Visibility == Visibility.Visible && Txt("TxtEnergiaBanner").Text.Contains(trecho);
+    // So o "Fechar", ou os dois botoes de quem precisa conferir.
+    bool SoFechar() => btnFechar is { Visibility: Visibility.Visible, Content: "Fechar" } && btnEnviar.Visibility != Visibility.Visible;
+    bool Conferir() => btnFechar is { Visibility: Visibility.Visible, Content: "Ignorar" } && btnEnviar.Visibility == Visibility.Visible;
+    bool TentarDeNovo() => Conferir() && btnEnviar is { IsEnabled: true, Content: "Tentar de novo" };
+    string arqLog = System.IO.Path.Combine(PastaDados.Raiz, "errors.log");
+    string[] NoLog() => System.IO.File.Exists(arqLog) ? System.IO.File.ReadAllLines(arqLog).Where(l => l.Contains(motivo)).ToArray() : Array.Empty<string>();
+
+    // De la de cima ficaram a pergunta e, esperando a vez, a recusa do lote invalido.
+    Clicar(btnFechar); Clicar(btnFechar);
+    Ler(ent, true); EnviarCom(200, aceito);
+    bool avisou = NaTela("enviado ao site sozinho"); Esperar();
+    Checar(avisou && banner.Visibility != Visibility.Visible, "energia aceita: o aviso aparece e some sozinho");
+    Ler(ent, true); EnviarCom(200, aceito);                 // o relogio do aviso curto esta correndo
+    Ler(ent, true); EnviarCom(400, recusa); Esperar();
+    Checar(NaTela(motivo) && NaTela("2 entradas") && SoFechar(), $"energia recusada: o aviso fica, com o botao Fechar ('{Txt("TxtEnergiaBanner").Text}')");
+    Checar(NoLog().Length == 1 && NoLog()[0].Contains("[Energia]") && NoLog()[0].Contains("2 entradas") && !NoLog()[0].Contains("Aliado"),
+           $"e vai pro errors.log com a quantidade e o motivo, sem nome de jogador ({string.Join(" | ", NoLog())})");
+    Ler(ent, true); EnviarCom(200, aceito); Esperar();
+    Checar(NaTela(motivo) && SoFechar(), "o envio seguinte da certo: nao apaga a recusa da tela");
+    Clicar(btnFechar);
+    bool fechou = banner.Visibility != Visibility.Visible;
+    Ler(ent, true); EnviarCom(200, aceito);
+    Checar(fechou && NaTela("enviado ao site sozinho"), "Fechar tira a recusa, e os avisos curtos voltam");
+    Esperar();
+
+    // Com outro registro esperando conferencia, a pergunta vem primeiro e a recusa nao se perde.
+    Ler(duvida, false); Ler(ent, true); EnviarCom(400, recusa);
+    bool perguntaNaFrente = NaTela("Confira se é o registro de ENERGIA") && Conferir();
+    Clicar(btnFechar);
+    Checar(perguntaNaFrente && NaTela(motivo) && SoFechar(), "recusa com uma pergunta na tela: espera o Ignorar e aparece");
+    Ler(duvida, false);
+    perguntaNaFrente = NaTela("Confira se é o registro de ENERGIA") && Conferir();
+    SiteResponde(_ => Task.FromResult((200, aceito)));
+    Clicar(btnEnviar);
+    bool enviou = NaTela("Enviado: 1 novo") && SoFechar();
+    Clicar(btnFechar);
+    Checar(perguntaNaFrente && enviou && NaTela(motivo) && SoFechar(), "pergunta com a recusa na tela: responde, fecha e a recusa volta");
+    Clicar(btnFechar);
+    Checar(banner.Visibility != Visibility.Visible, "e o Fechar dela esvazia a faixa");
+
+    // No envio com um clique, so sai da pergunta o que o site aceitou. Saia tudo: sumiam sem aviso
+    // as entradas acima de 3.000 e a pagina que chegava com o envio no ar (22/12/2026).
+    var foram = new List<GuildEnergyLog.Entrada>();
+    Task<(int, string)> Aceitar(IReadOnlyCollection<GuildEnergyLog.Entrada> l)
+    {
+        foram.AddRange(l);
+        return Task.FromResult((200, $"{{\"novos\":{l.Count},\"repetidos\":0,\"status\":200}}"));
+    }
+    bool Falta(string quantas) => NaTela($"Falta enviar {quantas} (") && Conferir() && btnEnviar is { IsEnabled: true, Content: "Enviar ao site" };
+    var muitas = Enumerable.Range(0, 3200).Select(i => new GuildEnergyLog.Entrada("Aliado", 10, new DateTime(2026, 10, 1, 0, 0, 0, DateTimeKind.Utc).AddMinutes(i))).ToList();
+    SiteResponde(Aceitar);
+    Ler(muitas.Skip(1600).ToList(), false); Ler(muitas.Take(1600).ToList(), false);   // a pagina mais nova chega primeiro
+    Clicar(btnEnviar);
+    Checar(foram.SequenceEqual(muitas.Take(3000)) && NaTela("Enviado: 3000 novo") && Falta("200 entradas"),
+           $"mais de 3.000 entradas: vao as mais antigas, e a faixa mostra o resultado e pergunta o resto ({foram.Count}, '{Txt("TxtEnergiaBanner").Text}')");
+    Clicar(btnEnviar);
+    Checar(foram.SequenceEqual(muitas) && NaTela("Enviado: 200 novo") && SoFechar(), $"o segundo clique manda o resto, sem repetir nada, e so sobra o Fechar ({foram.Count})");
+    Clicar(btnFechar);
+
+    TaskCompletionSource<(int, string)> ClicarComSiteLento()
+    {
+        var resposta = new TaskCompletionSource<(int, string)>();
+        SiteResponde(_ => resposta.Task);
+        Clicar(btnEnviar);
+        return resposta;
+    }
+    const string aceitoDois = "{\"novos\":2,\"repetidos\":0,\"status\":200}";
+    Ler(ent, false);
+    var noAr = ClicarComSiteLento();
+    Ler(duvida, false);
+    noAr.SetResult((200, aceitoDois)); Bombear();
+    Checar(NaTela("Enviado: 2 novo") && Falta("1 entrada"), $"pagina que chega com o envio no ar: continua na pergunta ('{Txt("TxtEnergiaBanner").Text}')");
+    foram.Clear();
+    SiteResponde(Aceitar);
+    Clicar(btnEnviar);
+    Checar(foram.SequenceEqual(duvida) && SoFechar(), $"e o clique seguinte manda so ela ({foram.Count})");
+    Clicar(btnFechar);
+
+    // "Ignorar" nao segura o envio que ja saiu.
+    Ler(ent, false);
+    noAr = ClicarComSiteLento();
+    Clicar(btnFechar);
+    noAr.SetResult((200, aceitoDois)); Bombear();
+    Checar(NaTela("Enviado: 2 novo") && SoFechar(), "Ignorar com o envio no ar, e o site aceitou: a pessoa fica sabendo");
+    Clicar(btnFechar);
+    Ler(duvida, false); Ler(ent, true); EnviarCom(400, recusa);
+    noAr = ClicarComSiteLento();
+    Clicar(btnFechar);
+    noAr.SetResult((0, "")); Bombear();
+    Checar(NaTela(motivo) && SoFechar(), $"Ignorar com o envio no ar, e o site nao respondeu: a recusa que esperava fica na tela ('{Txt("TxtEnergiaBanner").Text}')");
+    Clicar(btnFechar); Clicar(btnFechar);
+
+    // Quem clicou em "Enviar ao site" tambem pode ser recusado, ou ficar sem rede.
+    int noLog = NoLog().Length;
+    Ler(duvida, false);
+    SiteResponde(_ => Task.FromResult((400, recusa)));
+    Clicar(btnEnviar);
+    Checar(NaTela(motivo) && TentarDeNovo() && NoLog().Length == noLog + 1 && NoLog()[^1].Contains("1 entrada"), "recusa no envio com um clique: fica na tela e vai pro errors.log");
+    SiteResponde(_ => throw new System.Net.Http.HttpRequestException("sem rede"));
+    Clicar(btnEnviar);
+    Checar(NaTela("sem rede") && TentarDeNovo(), $"sem rede: nada se perde, e o botao tenta de novo ('{Txt("TxtEnergiaBanner").Text}')");
+    foram.Clear();
+    SiteResponde(Aceitar);
+    Clicar(btnEnviar);
+    Checar(foram.SequenceEqual(duvida) && SoFechar(), "a rede voltou: vai o mesmo registro");
+    Clicar(btnFechar);
+
+    Ler(ent, true);
+    EnviarCom(400, "{\"status\":400}");
+    Checar(banner.Visibility != Visibility.Visible && NoLog().Length == noLog + 1, "400 que nao e' do proprio site (CSRF): nao vira recusa");
     EnviarCom(403, "{\"error\":\"So a gestao\",\"status\":403}");
     Checar(Fila() == 2 && System.IO.File.Exists(arqEnergia) && (bool)Campo("_energiaSemPermissao"),
            $"403 (quem esta logado nao e' da gestao): para de tentar, mas GUARDA a fila e o arquivo ({Fila()})");

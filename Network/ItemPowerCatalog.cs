@@ -32,8 +32,11 @@ public static class ItemPowerCatalog
     /// soCache = true: só carrega se o arquivo já estiver no PC (abertura do app).
     /// O download de 17,5 MB fica pra quando a pessoa abre a aba Grupo — antes ele
     /// acontecia na primeira abertura do app, pra todo mundo, mesmo quem nunca usa a aba.
+    /// Task.Run: gravar o que baixou também não pode segurar a janela (ver ItemCatalog).
     /// </summary>
-    public static async Task EnsureLoadedAsync(bool soCache = false)
+    public static Task EnsureLoadedAsync(bool soCache = false) => Task.Run(() => CarregarAsync(soCache));
+
+    private static async Task CarregarAsync(bool soCache)
     {
         var cache = System.IO.Path.Combine(XnomercyApp.Network.PastaDados.Raiz, "items_raw_cache.json");
         if (soCache && !File.Exists(cache)) return;
@@ -42,7 +45,7 @@ public static class ItemPowerCatalog
         {
             string? json = await CacheBaixado.ObterAsync(Url, cache, TimeSpan.FromSeconds(60));
             if (json == null) { if (!soCache) CacheBaixado.TentarDeNovo(() => EnsureLoadedAsync()); return; }
-            try { await Task.Run(() => Carregar(json)); }
+            try { Carregar(json); }
             catch { CacheBaixado.Invalidar(cache); if (!soCache) CacheBaixado.TentarDeNovo(() => EnsureLoadedAsync()); }
         }
         catch { /* sem IP: o painel do grupo mostra só a arma */ }

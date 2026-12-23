@@ -173,14 +173,7 @@ public sealed class PacketCaptureService : IDisposable
             hex = Convert.ToHexString(appPayload);
             DiagSampleHex.Add(hex);
         }
-        try
-        {
-            var dir = XnomercyApp.Network.PastaDados.Raiz;
-            System.IO.Directory.CreateDirectory(dir);
-            System.IO.File.AppendAllText(System.IO.Path.Combine(dir, "diag_samples.txt"),
-                $"len={appPayload.Length}  {hex}\n");
-        }
-        catch { /* diagnóstico não pode derrubar a captura */ }
+        LogArquivo.Anexar("diag_samples.txt", $"len={appPayload.Length}  {hex}\n");   // com teto de tamanho
     }
 
     /// <summary>Registra que este par de portas entregou Photon válido. Ao bater
@@ -569,9 +562,9 @@ public sealed class PacketCaptureService : IDisposable
     // ── Modo SEM Npcap (18/10/2026) ───────────────────────────────────────────
     // Plano B quando o Npcap não está instalado — que foi a causa dos 14
     // fechamentos do mesmo tester antes do aviso existir. O Windows deixa um
-    // programa com administrador (o app já se eleva) ler os pacotes IP de cada
-    // placa de rede por "raw socket" (SIO_RCVALL). É o SocketsPacketProvider do
-    // SAT. Limitações, ditas na tela:
+    // programa com administrador ler os pacotes IP de cada placa de rede por "raw
+    // socket" (SIO_RCVALL); o app pede essa permissão só nesta hora (Elevacao.cs).
+    // É o SocketsPacketProvider do SAT. Limitações, ditas na tela:
     //   - não vê o loopback: com acelerador de rota que passa o jogo pelo
     //     127.0.0.1 (ExitLag), não pega nada — aí só o Npcap resolve;
     //   - pacote IP fragmentado é descartado (o Photon quase nunca passa do MTU).
@@ -706,7 +699,7 @@ public sealed class PacketCaptureService : IDisposable
 
     // Diagnóstico de operações (só beta): grava operações que carregam texto ou listas,
     // que é onde o roster da party deve estar. Capado pra não crescer demais nem virar
-    // ruído. Arquivo: %LocalAppData%\XnomercyApp\ops_diag.txt. Some no Release final.
+    // ruído. Arquivo: ops_diag.txt, na pasta de dados. Some no Release final.
     private static int _opDiagCount;
     private static readonly object _opDiagLock = new();
     [System.Diagnostics.Conditional("DEBUG")]

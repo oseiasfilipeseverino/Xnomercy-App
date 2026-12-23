@@ -75,19 +75,19 @@ def parse(linha: str) -> dict:
     return out
 
 
-# ── Linhas REAIS das capturas de 01/09 ───────────────────────────────────────
+# ── Linhas das capturas de 01/09, com os nomes trocados ───────────────────────────────────────
 RATEIO = [
-    'code=279 [0]=419 [2]=Zarpam [3]=True [5]=12159299',
-    'code=279 [0]=419 [2]=Azzyt [3]=True [5]=13510332',
-    'code=279 [0]=419 [2]=LKMAJOR [3]=True [5]=12159299',
-    'code=279 [0]=419 [2]=Lapreotheking [3]=True [5]=12159299',
-    'code=279 [0]=400 [2]=HozaH [3]=True [5]=635850',
-    'code=279 [0]=301 [2]=Carabit6 [3]=True [5]=345600',   # o menor medido
+    'code=279 [0]=419 [2]=Arqueiro [3]=True [5]=12159299',
+    'code=279 [0]=419 [2]=Druida [3]=True [5]=13510332',
+    'code=279 [0]=419 [2]=TANQUE [3]=True [5]=12159299',
+    'code=279 [0]=419 [2]=Arqueironovato [3]=True [5]=12159299',
+    'code=279 [0]=400 [2]=MagoZ [3]=True [5]=635850',
+    'code=279 [0]=301 [2]=Lanceiro6 [3]=True [5]=345600',   # o menor medido
 ]
 LOOT = [
-    'code=279 [0]=316 [1]=@MOB_KEEPER_GIANT_STANDARD [2]=laions633 [4]=199 [5]=1',
-    'code=279 [0]=316 [1]=@MOB_KEEPER_BERSERK_CHAMPION [2]=laions633 [4]=503 [5]=1',
-    'code=279 [0]=316 [1]=@MOB_KEEPER_BERSERK_CHAMPION [2]=laions633 [4]=203 [5]=1',
+    'code=279 [0]=316 [1]=@MOB_KEEPER_GIANT_STANDARD [2]=bardo633 [4]=199 [5]=1',
+    'code=279 [0]=316 [1]=@MOB_KEEPER_BERSERK_CHAMPION [2]=bardo633 [4]=503 [5]=1',
+    'code=279 [0]=316 [1]=@MOB_KEEPER_BERSERK_CHAMPION [2]=bardo633 [4]=203 [5]=1',
 ]
 
 print('\n-- rateio de fama e reconhecido como grupo')
@@ -128,18 +128,18 @@ print('\n-- o rateio alimenta o roster, e nao rouba o loot')
 # apontando pro lugar errado. Ancorar no `if (` amarra no codigo de verdade.
 i_bloco = FONTE_REG.find('if (GameEventCodes.IsCalibrated(GameEventCodes.PartyFameShare)')
 bloco = FONTE_REG[i_bloco:i_bloco + 900] if i_bloco != -1 else ''
-checar(i_bloco != -1, 'o bloco do PartyFameShare existe no HandleEvent')
+checar(i_bloco != -1, 'o bloco do PartyFameShare existe')
 checar('MarcarNoGrupo' in bloco, 'e ele marca a pessoa no grupo')
 checar('EhRateioDeGrupo' in bloco, 'so depois de conferir o formato')
 checar('IsCalibrated' in bloco, 'com a guarda IsCalibrated, como os outros')
 # Sem `return` no bloco: o MESMO 279 continua sendo o feed de loot social.
 depois = bloco[bloco.find('MarcarNoGrupo'):]
-checar('return;' not in depois.split('}')[0],
+checar(not re.search(r'^\s*return\b', depois.split('}')[0], re.M),
        'NAO da return — senao o feed de loot social pararia de receber o 279')
 
 print('\n-- a janela de expiracao cobre o intervalo REAL entre aparicoes')
 # O rateio so inclui quem estava por perto na hora da morte, entao a mesma
-# pessoa some e volta entre rajadas — nas capturas de 01-05/09 o ShootingStarBR
+# pessoa some e volta entre rajadas — nas capturas de 01-05/09 um jogador
 # some e volta 4 vezes em 2 minutos sem ter saido do grupo. A janela precisa
 # cobrir esse intervalo, senao a pessoa PISCA pra fora da lista estando no
 # grupo, que e' a queixa original em forma intermitente.

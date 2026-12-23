@@ -57,7 +57,7 @@ public partial class MainWindow
         // CALIBRADO com dados reais (várias sessões de captura, arquivos named_events):
         // o campo "de quem" traz SEMPRE a tag interna com prefixo "@MOB_" quando o loot
         // vem de monstro (@MOB_MORGANA_..., @MOB_UNDEAD_..., @MOB_T4_MOB_TN_AVALON_...),
-        // e o nick puro quando vem de jogador (Tortuga780, CherryB00m, koynoy...).
+        // e o nick puro quando vem de jogador (Arqueiro780, Druida, lanceiro...).
         //
         // Antes checava `from.Contains('_')`, que era provisório e furado: pegava a tag
         // de mob só por acidente (ela tem "_"), mas marcava como MOB qualquer JOGADOR

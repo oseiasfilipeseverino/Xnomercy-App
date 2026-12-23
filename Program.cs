@@ -1,92 +1,55 @@
-using System.Diagnostics;
-using System.Security.Principal;
+using System.IO;
 using Velopack;
+using XnomercyApp.Network;
 
 namespace XnomercyApp;
 
 public static class Program
 {
+    /// <summary>
+    /// Esta cópia foi reaberta como administrador pra capturar (Elevacao.Reabrir): a
+    /// captura começa sozinha depois do login, uma vez só (MainWindow.OnLoggedIn).
+    /// </summary>
+    public static bool CapturarAoEntrar { get; set; }
+
     [System.STAThread]
     public static void Main(string[] args)
     {
         // Tem que ser a PRIMEIRA coisa que o app faz — antes de qualquer UI. É o Velopack
         // que intercepta os argumentos especiais que o instalador/updater usa (pós-instalação,
-        // pós-atualização, etc) e ENCERRA o processo sozinho nesses casos — por isso isso
-        // precisa rodar mesmo sem ser administrador (senão o instalador trava pedindo UAC
-        // numa hora que ninguém está olhando).
+        // pós-atualização, etc) e ENCERRA o processo sozinho nesses casos.
         // Depois de atualizar, pede pro Windows reler o ícone (IconesDoWindows: na 1.1.13
         // a barra de tarefas continuou com o ícone antigo).
+        //
+        // As pastas de verdade só aparecem aqui, que nenhum teste chama: a "antiga" é a do
+        // Velopack, que reinstalar e desinstalar apagam, e guardou os dados até a 1.1.14
+        // (MudancaDosDados.cs). O Setup.exe dá 30 s a cada gancho.
+        string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        string antiga = Path.Combine(local, "XnomercyApp"), nova = Path.Combine(local, "XnomercyApp-dados");
         VelopackApp.Build()
+            .OnAfterInstallFastCallback(_ => MudancaDosDados.Resgatar(antiga, nova, TimeSpan.FromSeconds(15)))
             .OnAfterUpdateFastCallback(_ => IconesDoWindows.Atualizar())
+            .OnBeforeUninstallFastCallback(_ => MudancaDosDados.ApagarLogin(nova, TimeSpan.FromSeconds(10)))
             .Run();
 
-        // A captura de pacote (Npcap) exige admin. Em vez de forçar isso no manifest (o que
-        // quebrava o instalador do Velopack — ele tenta abrir o app recém-instalado sem ser
-        // admin), o app se relança como admin sozinho aqui, depois que os ganchos acima já
-        // passaram. Resultado pro usuário é o mesmo: sempre abre pedindo UAC.
-        if (!IsRunningAsAdministrator())
-        {
-            RelaunchAsAdministrator(args);
-            return;
-        }
+        // O app abre SEM administrador (21/12/2026). Até a 1.1.14 ele se relançava como
+        // administrador aqui, sempre. Agora só pede ao ligar a captura sem o Npcap, que é
+        // quando precisa — ver Elevacao.cs.
+        CapturarAoEntrar = args.Contains(Elevacao.ArgCapturar);
 
-        // UMA cópia só (18/10/2026). O "X" esconde o app na bandeja; abrir de novo pelo
-        // atalho subia uma SEGUNDA cópia: duas capturas, e as duas gravando os mesmos
-        // arquivos (baús, mapas, lutas) — a última a gravar apagava o que a outra tinha.
-        // Agora a segunda só pede pra primeira aparecer e fecha. Na troca de versão, a
-        // antiga ainda pode estar saindo: espera ela soltar antes de desistir.
-        using var unica = new System.Threading.Mutex(false, @"Local\XnomercyApp.UmaCopia");
-        bool minha;
-        try { minha = unica.WaitOne(0); }
-        catch (System.Threading.AbandonedMutexException) { minha = true; }   // a outra morreu sem soltar
-        if (!minha)
-        {
-            try
-            {
-                if (System.Threading.EventWaitHandle.TryOpenExisting(@"Local\XnomercyApp.Mostrar", out var aparecer))
-                    using (aparecer) aparecer.Set();
-            }
-            catch { /* sem como avisar: segue esperando */ }
-            try { minha = unica.WaitOne(TimeSpan.FromSeconds(15)); }
-            catch (System.Threading.AbandonedMutexException) { minha = true; }
-            if (!minha) return;   // a outra cópia está aberta e já apareceu
-        }
-        using var pedidoMostrar = new System.Threading.EventWaitHandle(false, System.Threading.EventResetMode.AutoReset, @"Local\XnomercyApp.Mostrar");
+        // Uma cópia só, com 15 s pra anterior terminar de sair (troca de versão, reabrir
+        // como administrador) — ver UmaCopia.cs.
+        using var copia = UmaCopia.Entrar(@"Local\XnomercyApp", chamarAOutra: !CapturarAoEntrar, TimeSpan.FromSeconds(15));
+        if (copia == null) return;   // a outra cópia está aberta e já apareceu
+
+        // Com a cópia anterior já fechada, e antes de qualquer parte do app ler um arquivo.
+        PastaDados.Escolher(antiga, nova);
 
         var app = new App();
         app.InitializeComponent();
-        new System.Threading.Thread(() =>
-        {
-            while (pedidoMostrar.WaitOne())
-                app.Dispatcher.BeginInvoke(() => (app.MainWindow as MainWindow)?.MostrarJanela());
-        }) { IsBackground = true, Name = "uma-copia" }.Start();
+        copia.AoPedirem(() => app.Dispatcher.BeginInvoke(() => (app.MainWindow as MainWindow)?.MostrarJanela()));
         app.Run();
-        try { unica.ReleaseMutex(); } catch { }
-    }
-
-    private static bool IsRunningAsAdministrator()
-    {
-        using var identity = WindowsIdentity.GetCurrent();
-        return new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator);
-    }
-
-    private static void RelaunchAsAdministrator(string[] args)
-    {
-        var exePath = Process.GetCurrentProcess().MainModule?.FileName;
-        if (string.IsNullOrEmpty(exePath)) return;
-        try
-        {
-            Process.Start(new ProcessStartInfo(exePath)
-            {
-                UseShellExecute = true,
-                Verb = "runas",
-                Arguments = JuntarArgumentos(args),
-            });
-        }
-        catch (System.ComponentModel.Win32Exception)
-        {
-            // Usuário cancelou o UAC — só fecha, sem o app pela metade.
-        }
+        MainWindow.EsperarNavegadorSair(TimeSpan.FromSeconds(5));   // antes de dar lugar à próxima cópia
     }
 
     /// <summary>

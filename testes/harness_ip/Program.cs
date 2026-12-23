@@ -59,24 +59,24 @@ typeof(PlayerRegistry).GetProperty("SelfName")!.GetSetMethod(true)!.Invoke(null,
 typeof(PlayerRegistry).GetProperty("SelfObjectId")!.GetSetMethod(true)!.Invoke(null, new object?[] { 1L });
 GroupGear.Limpar();
 var guid = new byte[16]; guid[0] = 7;
-GroupGear.HandleEvent(Ev(29, new() { [0] = 500L, [1] = "LapreoTheKing", [7] = guid,
+GroupGear.HandleEvent(Ev(29, new() { [0] = 500L, [1] = "ArqueiroNovato", [7] = guid,
     [40] = new short[] { 10, 0, 11, 12, 13, 0, 14, 0, 0, 0 } }));
 byte[] G(int n) { var b = new byte[16]; b[0] = (byte)n; return b; }
 PartyTracker.Limpar();
-PartyTracker.Handle(Ev(231, new() { [8] = G(1).Concat(G(2)).Concat(G(3)).ToArray(), [9] = new string?[] { "gayzaoviadao", "LapreoTheKing", "SrAmok" } }));
+PartyTracker.Handle(Ev(231, new() { [8] = G(1).Concat(G(2)).Concat(G(3)).ToArray(), [9] = new string?[] { "ArqueiroNovato", "gayzaoviadao", "DruidaVelho" } }));
 var grupo = GroupGear.Grupo();
 Checar(grupo.Count == 3 && grupo[0].Nome == "gayzaoviadao", $"voce primeiro, depois o grupo ({string.Join(", ", grupo.Select(g => g.Nome))})");
-var lapreo = grupo.First(g => g.Nome == "LapreoTheKing");
-Checar(lapreo.Arma == "T6_2H_AXE_HELL@1" && Math.Abs(lapreo.IpEquip!.Value - (1075 * 2 + 900 * 4) / 6.0) < 0.01,
-       $"Lapreo: machado .1, IP do equipamento {lapreo.IpEquip:0}");
-Checar(grupo.First(g => g.Nome == "SrAmok").Fonte.StartsWith("fora de alcance"), "quem nao apareceu na tela: 'fora de alcance'");
+var arqueiro = grupo.First(g => g.Nome == "ArqueiroNovato");
+Checar(arqueiro.Arma == "T6_2H_AXE_HELL@1" && Math.Abs(arqueiro.IpEquip!.Value - (1075 * 2 + 900 * 4) / 6.0) < 0.01,
+       $"Arqueiro: machado .1, IP do equipamento {arqueiro.IpEquip:0}");
+Checar(grupo.First(g => g.Nome == "DruidaVelho").Fonte.StartsWith("fora de alcance"), "quem nao apareceu na tela: 'fora de alcance'");
 
 GroupGear.HandleEvent(Ev(90, new() { [0] = 500L, [2] = new short[] { 15, 0, 11, 12, 13, 0, 14, 0, 0, 0 } }));
-Checar(GroupGear.LinhaDe("LapreoTheKing").Arma == "T4_MAIN_SWORD", "trocou de arma (evento 90): atualiza");
+Checar(GroupGear.LinhaDe("ArqueiroNovato").Arma == "T4_MAIN_SWORD", "trocou de arma (evento 90): atualiza");
 
 Checar(GroupGear.HandleInspecao(new Dictionary<byte, object?> { [0] = guid, [1] = new short[10], [3] = 1342.5 }),
        "resposta de inspecao reconhecida");
-Checar(GroupGear.LinhaDe("LapreoTheKing").IpReal == 1342.5, "IP real da inspecao (com maestria) aparece");
+Checar(GroupGear.LinhaDe("ArqueiroNovato").IpReal == 1342.5, "IP real da inspecao (com maestria) aparece");
 Checar(!GroupGear.HandleInspecao(new Dictionary<byte, object?> { [0] = guid, [1] = new short[10], [3] = 12_000_000L }),
        "numero fora da faixa de IP nao e' inspecao");
 

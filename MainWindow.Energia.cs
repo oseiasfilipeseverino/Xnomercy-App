@@ -28,10 +28,11 @@ public partial class MainWindow
     // então não insiste nesta sessão e não fica avisando.
     private bool _energiaSemPermissao;
     private bool _energiaAvisouLogin;   // "entre no site" aparece uma vez por sessão, não a cada 2 min
+    private string? _energiaRecusada;   // a recusa do site que a pessoa ainda não fechou
     private System.Windows.Threading.DispatcherTimer? _energiaJuntar, _energiaRepetir, _energiaEsconderAviso;
-    private const int MaxEnergiaPorEnvio = 3000;
+    private const int MaxEnergiaPorEnvio = 3000;   // o mesmo teto do site (/api/app/energia)
     // Só pros testes: troca o envio de verdade ao site (ver harness_janela).
-    private System.Func<IReadOnlyCollection<GuildEnergyLog.Entrada>, Task<(int Status, string Texto)>>? _postarEnergiaTeste;   // o mesmo teto do site (/api/app/energia)
+    private System.Func<IReadOnlyCollection<GuildEnergyLog.Entrada>, Task<(int Status, string Texto)>>? _postarEnergiaTeste;
 
     private static string ArquivoEnergia => System.IO.Path.Combine(XnomercyApp.Network.PastaDados.Raiz, "energia_pendente.json");
 
@@ -82,7 +83,15 @@ public partial class MainWindow
 
     private void GuardarEnergiaPendente()
     {
-        if (_energiaAuto.Count == 0) { try { File.Delete(ArquivoEnergia); } catch { } return; }
+        if (_energiaAuto.Count == 0)
+        {
+            // O .bak junto, como em SessionHistoryStore.Clear: sem o principal, o
+            // ArquivoSeguro.Ler volta por ele. Até 22/12/2026 só o principal saía, e o app
+            // mandava de novo, a cada vez que abria, a energia que o site já tinha aceitado.
+            foreach (var f in new[] { ArquivoEnergia, ArquivoEnergia + ".bak" })
+                try { File.Delete(f); } catch { }
+            return;
+        }
         ArquivoSeguro.GravarJson(ArquivoEnergia, _energiaAuto.Values.OrderBy(e => e.QuandoUtc).ToList());
     }
 
@@ -96,17 +105,20 @@ public partial class MainWindow
             var lote = _energiaAuto.Values.OrderBy(e => e.QuandoUtc).Take(MaxEnergiaPorEnvio).ToList();
             var (status, texto) = await (_postarEnergiaTeste ?? PostarEnergiaAsync)(lote);
             string resumo = ResumoEnvioEnergia(texto, out bool ok);
-            // 400 só é "dado inválido, nunca vai passar" quando o PRÓPRIO /api/app/energia
-            // responde com {"error": ...}. O 400 do CSRF (sessão sem token, Referer) vem
-            // como página HTML e apagava da fila e do disco até 3000 entradas com
-            // "o site recusou" (29/10/2026). Esse fica na fila e tenta de novo.
-            bool recusaDefinitiva = status == 400 && TryParseObj(texto)?["error"] != null;
-            if (ok || recusaDefinitiva)
+            if (ok || RecusaDefinitiva(status, texto))
             {
                 // Aceito — ou recusado por dado inválido, que nunca vai passar: tira da fila.
                 foreach (var e in lote) _energiaAuto.Remove(Chave(e));
                 GuardarEnergiaPendente();
-                AvisoEnergia(ok ? "Registro de energia enviado ao site sozinho. " + resumo : resumo);
+                if (ok) AvisoEnergia("Registro de energia enviado ao site sozinho. " + resumo);
+                else
+                {
+                    // Até 22/12/2026 sumia em 10 s e não ia pro log: quem estava no jogo perdia
+                    // o registro sem saber. Fica até a pessoa fechar.
+                    LogEnergia($"{Quantas(lote)}: {resumo}");
+                    _energiaRecusada = $"Registro de energia não enviado: {Quantas(lote)}. {resumo}";
+                    MostrarRecusaOuEsconder();
+                }
                 if (_energiaAuto.Count > 0) _energiaJuntar?.Start();   // sobrou mais que um envio
             }
             else if (status == 403)
@@ -132,9 +144,21 @@ public partial class MainWindow
         finally { _enviandoEnergia = false; }
     }
 
+    /// <summary>
+    /// 400 só é "dado inválido, nunca vai passar" quando o PRÓPRIO /api/app/energia responde
+    /// com {"error": ...}. O 400 do CSRF (sessão sem token, Referer) vem como página HTML e
+    /// apagava da fila e do disco até 3000 entradas com "o site recusou" (29/10/2026). Esse
+    /// fica na fila e tenta de novo.
+    /// </summary>
+    private static bool RecusaDefinitiva(int status, string texto) => status == 400 && TryParseObj(texto)?["error"] != null;
+
+    private static string Quantas(IReadOnlyCollection<GuildEnergyLog.Entrada> lote) =>
+        $"{lote.Count} entrada{(lote.Count > 1 ? "s" : "")} ({lote.Min(e => e.QuandoUtc).ToLocalTime():dd/MM HH:mm} a {lote.Max(e => e.QuandoUtc).ToLocalTime():dd/MM HH:mm})";
+
+    /// <summary>Aviso curto: some sozinho em 10 s.</summary>
     private void AvisoEnergia(string texto)
     {
-        if (_energiaPendente.Count > 0) return;   // o aviso de conferir tem prioridade
+        if (_energiaPendente.Count > 0 || _energiaRecusada != null) return;   // o que espera um clique tem prioridade
         TxtEnergiaBanner.Text = texto;
         BtnEnergiaEnviar.Visibility = Visibility.Collapsed;
         BtnEnergiaIgnorar.Visibility = Visibility.Collapsed;
@@ -143,26 +167,46 @@ public partial class MainWindow
         _energiaEsconderAviso?.Start();
     }
 
-    private void MostrarEnergiaPendente()
+    /// <summary>Com uma pergunta na faixa, a recusa espera a vez. Sem nenhuma das duas, a faixa some.</summary>
+    private void MostrarRecusaOuEsconder()
     {
-        var itens = _energiaPendente.Values.OrderBy(e => e.QuandoUtc).ToList();
-        if (itens.Count == 0) { EnergiaBanner.Visibility = Visibility.Collapsed; return; }
-        var de = itens.First().QuandoUtc.ToLocalTime();
-        var ate = itens.Last().QuandoUtc.ToLocalTime();
-        TxtEnergiaBanner.Text = $"Registro de energia da guild lido: {itens.Count} entrada{(itens.Count > 1 ? "s" : "")} " +
-                                $"({de:dd/MM HH:mm} a {ate:dd/MM HH:mm}). Confira se é o registro de ENERGIA e envie ao site.";
+        if (_energiaPendente.Count > 0) return;
+        if (_energiaRecusada != null) MostrarComFechar(_energiaRecusada);
+        else EnergiaBanner.Visibility = Visibility.Collapsed;
+    }
+
+    /// <summary>Fica na tela até a pessoa fechar.</summary>
+    private void MostrarComFechar(string texto)
+    {
+        _energiaEsconderAviso?.Stop();
+        TxtEnergiaBanner.Text = texto;
+        BtnEnergiaEnviar.Visibility = Visibility.Collapsed;
+        BtnEnergiaIgnorar.Visibility = Visibility.Visible;
+        BtnEnergiaIgnorar.Content = "Fechar";
+        EnergiaBanner.Visibility = Visibility.Visible;
+    }
+
+    /// <summary>A pergunta. Depois de um envio aceito, traz antes o resultado dele e conta só o que falta.</summary>
+    private void MostrarEnergiaPendente(string? enviado = null)
+    {
+        if (_energiaPendente.Count == 0) { MostrarRecusaOuEsconder(); return; }
+        TxtEnergiaBanner.Text = (enviado == null ? "Registro de energia da guild lido: " : enviado + " Falta enviar ") +
+                                $"{Quantas(_energiaPendente.Values)}. Confira se é o registro de ENERGIA e envie ao site.";
         BtnEnergiaEnviar.Visibility = Visibility.Visible;
         BtnEnergiaIgnorar.Visibility = Visibility.Visible;
+        BtnEnergiaIgnorar.Content = "Ignorar";
         BtnEnergiaEnviar.IsEnabled = true;
         BtnEnergiaEnviar.Content = "Enviar ao site";
         _energiaEsconderAviso?.Stop();
         EnergiaBanner.Visibility = Visibility.Visible;
     }
 
+    // "Ignorar" na pergunta, "Fechar" na recusa e no resultado do envio.
     private void BtnEnergiaIgnorar_Click(object sender, RoutedEventArgs e)
     {
+        if (TxtEnergiaBanner.Text == _energiaRecusada) _energiaRecusada = null;
         _energiaPendente.Clear();
-        EnergiaBanner.Visibility = Visibility.Collapsed;
+        MostrarRecusaOuEsconder();
     }
 
     private async void BtnEnergiaEnviar_Click(object sender, RoutedEventArgs e)
@@ -171,21 +215,34 @@ public partial class MainWindow
         _enviandoEnergia = true;
         BtnEnergiaEnviar.IsEnabled = false;
         BtnEnergiaEnviar.Content = "Enviando...";
+        string resumo;
+        bool ok = false;
         try
         {
-            var (_, texto) = await PostarEnergiaAsync(_energiaPendente.Values.Take(MaxEnergiaPorEnvio).ToList());
-            TxtEnergiaBanner.Text = ResumoEnvioEnergia(texto, out var ok);
-            if (ok) _energiaPendente.Clear();
+            var lote = _energiaPendente.Values.OrderBy(x => x.QuandoUtc).Take(MaxEnergiaPorEnvio).ToList();
+            var (status, texto) = await (_postarEnergiaTeste ?? PostarEnergiaAsync)(lote);
+            resumo = ResumoEnvioEnergia(texto, out ok);
+            if (ok)
+            {
+                // Só o que foi. Até 22/12/2026 esvaziava tudo: as entradas acima de 3.000 e a
+                // página que chegava durante o envio sumiam sem aviso.
+                foreach (var x in lote) _energiaPendente.Remove(Chave(x));
+            }
+            else if (RecusaDefinitiva(status, texto)) LogEnergia($"{Quantas(lote)}: {resumo}");
         }
         catch (System.Exception ex)
         {
-            TxtEnergiaBanner.Text = "Não consegui enviar: " + ex.Message;
+            resumo = "Não consegui enviar: " + ex.Message;
         }
-        finally
+        _enviandoEnergia = false;
+
+        if (ok && _energiaPendente.Count == 0) MostrarComFechar(resumo);
+        else if (ok) MostrarEnergiaPendente(resumo);
+        else if (_energiaPendente.Count > 0)   // vazia: a pessoa clicou em "Ignorar" durante o envio
         {
-            _enviandoEnergia = false;
-            BtnEnergiaEnviar.IsEnabled = _energiaPendente.Count > 0;
-            BtnEnergiaEnviar.Content = _energiaPendente.Count > 0 ? "Tentar de novo" : "Enviado";
+            TxtEnergiaBanner.Text = resumo;
+            BtnEnergiaEnviar.IsEnabled = true;
+            BtnEnergiaEnviar.Content = "Tentar de novo";
         }
     }
 
@@ -237,7 +294,9 @@ public partial class MainWindow
                 return r.TryGetProperty("error", out var er) ? "O site recusou: " + er.GetString() : "O site recusou o envio.";
             ok = true;
             return $"Enviado: {Num("novos")} novo(s), {Num("repetidos")} já estavam no site" +
-                   (Num("fora_da_guild") > 0 ? $", {Num("fora_da_guild")} fora da guild" : "") + ".";
+                   (Num("antes_do_zeramento") > 0 ? $", {Num("antes_do_zeramento")} de antes do zeramento (não contam mais)" : "") +
+                   (Num("fora_da_guild") > 0 ? $", {Num("fora_da_guild")} fora da guild" : "") +
+                   (Num("invalidos") > 0 ? $", {Num("invalidos")} com nome fora do padrão (não entraram)" : "") + ".";
         }
     }
 }

@@ -11,7 +11,7 @@
 using System.IO;
 using XnomercyApp.Network;
 
-Environment.SetEnvironmentVariable("XNOMERCY_DADOS", Path.Combine(Path.GetTempPath(), "xnm_desc_" + Guid.NewGuid().ToString("N")));
+Console.WriteLine($"  dados deste teste: {TravaDados.Pasta}");
 int falhas = 0;
 void Checar(bool ok, string rotulo)
 {
