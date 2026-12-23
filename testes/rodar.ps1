@@ -42,11 +42,11 @@ function Test-DadosIntactos {
     return $false
 }
 
-$falhou = 0
+$reprovou = @()   # o nome de cada um: em 22/12/2026 um reprovou uma vez so, e so havia a conta
 foreach ($t in 'test_xaml', 'test_cores', 'test_codigos', 'test_grupo') {
     Write-Host "`n--- $t ---"
     python "$PSScriptRoot\$t.py"
-    if ($LASTEXITCODE -ne 0) { $falhou++ }
+    if ($LASTEXITCODE -ne 0) { $reprovou += $t }
 }
 
 # -- Medidor de dano: roda o tracker REAL, nao le o fonte -----------------------
@@ -83,118 +83,118 @@ if ($LASTEXITCODE -ne 0) {
 # -- Os dados moram fora da pasta do instalador, que reinstalar apaga (22/12/2026)
 Write-Host "`n--- harness_dados (os dados mudam de pasta) ---"
 dotnet run --project "$PSScriptRoot\harness_dados\harness_dados.csproj" -c Release --nologo
-if ($LASTEXITCODE -ne 0) { $falhou++ }
+if ($LASTEXITCODE -ne 0) { $reprovou += 'harness_dados' }
 
 Write-Host "`n--- harness_dano (roda o tracker) ---"
 dotnet run --project "$PSScriptRoot\harness_dano\harness_dano.csproj" -c Release --nologo
-if ($LASTEXITCODE -ne 0) { $falhou++ }
+if ($LASTEXITCODE -ne 0) { $reprovou += 'harness_dano' }
 
 # -- Grupo exato (eventos de grupo do jogo, 18/10/2026): roda o PartyTracker real
 Write-Host "`n--- harness_grupo (grupo exato pelos eventos do jogo) ---"
 dotnet run --project "$PSScriptRoot\harness_grupo\harness_grupo.csproj" -c Release --nologo
-if ($LASTEXITCODE -ne 0) { $falhou++ }
+if ($LASTEXITCODE -ne 0) { $reprovou += 'harness_grupo' }
 
 # -- Registro de energia da guild lido do jogo (18/10/2026)
 Write-Host "`n--- harness_energia (registro de energia da guild) ---"
 dotnet run --project "$PSScriptRoot\harness_energia\harness_energia.csproj" -c Release --nologo
-if ($LASTEXITCODE -ne 0) { $falhou++ }
+if ($LASTEXITCODE -ne 0) { $reprovou += 'harness_energia' }
 
 # -- Aba Coleta (18/10/2026)
 Write-Host "`n--- harness_coleta (aba Coleta) ---"
 dotnet run --project "$PSScriptRoot\harness_coleta\harness_coleta.csproj" -c Release --nologo
-if ($LASTEXITCODE -ne 0) { $falhou++ }
+if ($LASTEXITCODE -ne 0) { $reprovou += 'harness_coleta' }
 
 # -- Aba Vendas (cartas do mercado, 18/10/2026)
 Write-Host "`n--- harness_vendas (aba Vendas) ---"
 dotnet run --project "$PSScriptRoot\harness_vendas\harness_vendas.csproj" -c Release --nologo
-if ($LASTEXITCODE -ne 0) { $falhou++ }
+if ($LASTEXITCODE -ne 0) { $reprovou += 'harness_vendas' }
 
 # -- Correcoes da revisao de 18/10/2026 (prata liquida, fragmentos, saude, privacidade...)
 Write-Host "`n--- harness_revisao (correcoes da revisao) ---"
 dotnet run --project "$PSScriptRoot\harness_revisao\harness_revisao.csproj" -c Release --nologo
-if ($LASTEXITCODE -ne 0) { $falhou++ }
+if ($LASTEXITCODE -ne 0) { $reprovou += 'harness_revisao' }
 
 # -- Valor do loot (ItemValues, 18/10/2026)
 Write-Host "`n--- harness_valor (valor do loot) ---"
 dotnet run --project "$PSScriptRoot\harness_valor\harness_valor.csproj" -c Release --nologo
-if ($LASTEXITCODE -ne 0) { $falhou++ }
+if ($LASTEXITCODE -ne 0) { $reprovou += 'harness_valor' }
 
 # -- Mapas e Dungeons (MapHistory, 18/10/2026)
 Write-Host "`n--- harness_mapas (mapas e dungeons) ---"
 dotnet run --project "$PSScriptRoot\harness_mapas\harness_mapas.csproj" -c Release --nologo
-if ($LASTEXITCODE -ne 0) { $falhou++ }
+if ($LASTEXITCODE -ne 0) { $reprovou += 'harness_mapas' }
 
 # -- Grupo e IP (GroupGear/ItemPowerCatalog, 18/10/2026)
 Write-Host "`n--- harness_ip (grupo e IP) ---"
 dotnet run --project "$PSScriptRoot\harness_ip\harness_ip.csproj" -c Release --nologo
-if ($LASTEXITCODE -ne 0) { $falhou++ }
+if ($LASTEXITCODE -ne 0) { $reprovou += 'harness_ip' }
 
 # -- Captura sem Npcap (raw socket, 18/10/2026)
 Write-Host "`n--- harness_semnpcap (captura sem Npcap) ---"
 dotnet run --project "$PSScriptRoot\harness_semnpcap\harness_semnpcap.csproj" -c Release --nologo
-if ($LASTEXITCODE -ne 0) { $falhou++ }
+if ($LASTEXITCODE -ne 0) { $reprovou += 'harness_semnpcap' }
 
 # -- Administrador so quando precisa e uma copia so do app (21/12/2026)
 Write-Host "`n--- harness_elevacao (administrador so quando precisa) ---"
 dotnet run --project "$PSScriptRoot\harness_elevacao\harness_elevacao.csproj" -c Release --nologo
-if ($LASTEXITCODE -ne 0) { $falhou++ }
+if ($LASTEXITCODE -ne 0) { $reprovou += 'harness_elevacao' }
 
 # -- O login do Discord nao fica guardado no app (21/12/2026). Navegador embutido de
 # -- verdade, sem janela, com paginas falsas: nao usa a internet.
 Write-Host "`n--- harness_login (o login do Discord some depois de entrar) ---"
 dotnet run --project "$PSScriptRoot\harness_login\harness_login.csproj" -c Release --nologo
-if ($LASTEXITCODE -ne 0) { $falhou++ }
+if ($LASTEXITCODE -ne 0) { $reprovou += 'harness_login' }
 
 # -- Os catalogos (itens, magias, mapas, IP) carregam sem segurar a janela (22/12/2026)
 Write-Host "`n--- harness_catalogos (catalogos em segundo plano) ---"
 dotnet run --project "$PSScriptRoot\harness_catalogos\harness_catalogos.csproj" -c Release --nologo
-if ($LASTEXITCODE -ne 0) { $falhou++ }
+if ($LASTEXITCODE -ne 0) { $reprovou += 'harness_catalogos' }
 
 # -- Descoberta de porta (ExitLag): a sondagem nao pode engolir o Join (29/10/2026)
 Write-Host "`n--- harness_descoberta (porta nova, Join e primeiros eventos) ---"
 dotnet run --project "$PSScriptRoot\harness_descoberta\harness_descoberta.csproj" -c Release --nologo
-if ($LASTEXITCODE -ne 0) { $falhou++ }
+if ($LASTEXITCODE -ne 0) { $reprovou += 'harness_descoberta' }
 
 # -- calibracao dos numeros baixos e Leave
 Write-Host "`n--- harness_calibracao (calibracao dos numeros baixos e Leave) ---"
 dotnet run --project "$PSScriptRoot\harness_calibracao\harness_calibracao.csproj" -c Release --nologo
-if ($LASTEXITCODE -ne 0) { $falhou++ }
+if ($LASTEXITCODE -ne 0) { $reprovou += 'harness_calibracao' }
 
 # -- lutas salvas e sessoes
 Write-Host "`n--- harness_lutas (lutas salvas e sessoes) ---"
 dotnet run --project "$PSScriptRoot\harness_lutas\harness_lutas.csproj" -c Release --nologo
-if ($LASTEXITCODE -ne 0) { $falhou++ }
+if ($LASTEXITCODE -ne 0) { $reprovou += 'harness_lutas' }
 
 # -- pesca, faccao, bau e banco, perdas
 Write-Host "`n--- harness_sat4 (pesca, faccao, bau e banco, perdas) ---"
 dotnet run --project "$PSScriptRoot\harness_sat4\harness_sat4.csproj" -c Release --nologo
-if ($LASTEXITCODE -ne 0) { $falhou++ }
+if ($LASTEXITCODE -ne 0) { $reprovou += 'harness_sat4' }
 
 # -- sessoes gravadas (dado real)
 Write-Host "`n--- harness_sessoes (sessoes gravadas (dado real)) ---"
 dotnet run --project "$PSScriptRoot\harness_sessoes\harness_sessoes.csproj" -c Release --nologo
-if ($LASTEXITCODE -ne 0) { $falhou++ }
+if ($LASTEXITCODE -ne 0) { $reprovou += 'harness_sessoes' }
 
 # -- o que mudou
 Write-Host "`n--- harness_novidades (o que mudou) ---"
 dotnet run --project "$PSScriptRoot\harness_novidades\harness_novidades.csproj" -c Release --nologo
-if ($LASTEXITCODE -ne 0) { $falhou++ }
+if ($LASTEXITCODE -ne 0) { $reprovou += 'harness_novidades' }
 
 # -- janela real recebe fama e prata
 Write-Host "`n--- harness_janela (janela real recebe fama e prata) ---"
 dotnet run --project "$PSScriptRoot\harness_janela\harness_janela.csproj" -c Release --nologo
-if ($LASTEXITCODE -ne 0) { $falhou++ }
+if ($LASTEXITCODE -ne 0) { $reprovou += 'harness_janela' }
 
 # -- o que a pessoa ve: contraste, estado da captura, tamanho da janela, listas vazias (22/12/2026)
 Write-Host "`n--- harness_visual (o que a pessoa ve na janela) ---"
 dotnet run --project "$PSScriptRoot\harness_visual\harness_visual.csproj" -c Release --nologo
-if ($LASTEXITCODE -ne 0) { $falhou++ }
+if ($LASTEXITCODE -ne 0) { $reprovou += 'harness_visual' }
 
 Remove-Item -Recurse -Force $env:XNOMERCY_DADOS -ErrorAction SilentlyContinue
-if (Test-DadosIntactos) { Write-Host "`n  ok     as pastas de dados de verdade sairam como entraram" } else { $falhou++ }
+if (Test-DadosIntactos) { Write-Host "`n  ok     as pastas de dados de verdade sairam como entraram" } else { $reprovou += 'pastas de dados de verdade' }
 
-if ($falhou -gt 0) {
-    Write-Host "`n$falhou teste(s) reprovaram" -ForegroundColor Red
+if ($reprovou) {
+    Write-Host "`n$($reprovou.Count) teste(s) reprovaram: $($reprovou -join ', ')" -ForegroundColor Red
     exit 1
 }
 Write-Host "`nTudo passou" -ForegroundColor Green
