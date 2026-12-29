@@ -22,6 +22,8 @@ public partial class MainWindow
     private static readonly HttpClient _site = new(new HttpClientHandler { UseCookies = false, AllowAutoRedirect = false })
     {
         Timeout = TimeSpan.FromSeconds(10),
+        // Pra guild saber, no registro de acessos do site, quem ainda está em versão antiga.
+        DefaultRequestHeaders = { { "User-Agent", "XnomercyApp/" + Novidades.VersaoAtual } },
     };
 
     /// <summary>(código HTTP, corpo). Código 0 = sem resposta (rede, tempo esgotado).</summary>

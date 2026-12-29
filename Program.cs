@@ -37,8 +37,8 @@ public static class Program
         // quando precisa — ver Elevacao.cs.
         CapturarAoEntrar = args.Contains(Elevacao.ArgCapturar);
 
-        // Uma cópia só, com 15 s pra anterior terminar de sair (troca de versão, reabrir
-        // como administrador) — ver UmaCopia.cs.
+        // Uma cópia só, com até 15 s pra anterior terminar de sair (troca de versão, reabrir
+        // como administrador). Se ela está aberta e aparece, esta fecha na hora — ver UmaCopia.cs.
         using var copia = UmaCopia.Entrar(@"Local\XnomercyApp", chamarAOutra: !CapturarAoEntrar, TimeSpan.FromSeconds(15));
         if (copia == null) return;   // a outra cópia está aberta e já apareceu
 
@@ -47,7 +47,12 @@ public static class Program
 
         var app = new App();
         app.InitializeComponent();
-        copia.AoPedirem(() => app.Dispatcher.BeginInvoke(() => (app.MainWindow as MainWindow)?.MostrarJanela()));
+        copia.AoPedirem(apareceu => app.Dispatcher.BeginInvoke(() =>
+        {
+            if (app.MainWindow is not MainWindow janela) return;   // saindo: a nova espera a vez dela
+            janela.MostrarJanela();
+            apareceu();
+        }));
         app.Run();
         MainWindow.EsperarNavegadorSair(TimeSpan.FromSeconds(5));   // antes de dar lugar à próxima cópia
     }

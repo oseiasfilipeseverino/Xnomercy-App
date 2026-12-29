@@ -168,8 +168,9 @@ async Task TestarNaoMembro()
 {
     // O site responde como responde a quem nao tem o cargo: "nao esta logado".
     var perguntas = new List<string>();
+    var quemPergunta = new HashSet<string>();
     var site = typeof(MainWindow).GetField("_site", BindingFlags.NonPublic | BindingFlags.Static)!.GetValue(null);
-    typeof(HttpMessageInvoker).GetField("_handler", BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(site, new SiteFalso(perguntas));
+    typeof(HttpMessageInvoker).GetField("_handler", BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(site, new SiteFalso(perguntas, quemPergunta));
     var abertos = new List<string>();   // o que iria pro navegador da pessoa
     MainWindow.AbrirNoNavegador = abertos.Add;
 
@@ -239,6 +240,8 @@ async Task TestarNaoMembro()
     await Abrir("/");
     Checar(await Ate(() => perguntas.Count > antes && Onde() == "/login") && perguntas.Skip(antes).SequenceEqual(new[] { "/api/me" }), $"em outra pagina, sem estar logado, o app volta pro login como antes (perguntou {string.Join(", ", perguntas.Skip(antes))}; esta em {Onde()})");
 
+    Checar(quemPergunta.SequenceEqual(new[] { "XnomercyApp/" + Novidades.VersaoAtual }), $"cada pedido ao site diz que e' o app e a versao ({string.Join(", ", quemPergunta)})");
+
     navegadorPid = (int)nav.BrowserProcessId;
     web.Dispose();
     w.Close();
@@ -277,11 +280,12 @@ foreach (var pasta in new[] { pastaAntiga, pastaNova })
 Console.WriteLine(falhas == 0 ? "\nOK: o login do Discord nao fica guardado no app, e quem nao e' da guild le o que fazer" : $"\nFALHOU: {falhas}");
 return falhas == 0 ? 0 : 1;
 
-sealed class SiteFalso(List<string> perguntas) : HttpMessageHandler
+sealed class SiteFalso(List<string> perguntas, HashSet<string> quemPergunta) : HttpMessageHandler
 {
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage pedido, CancellationToken cancelar)
     {
         perguntas.Add(pedido.RequestUri!.AbsolutePath);
+        quemPergunta.Add(pedido.Headers.UserAgent.ToString());
         return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{\"logged_in\":false}") });
     }
 }

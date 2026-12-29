@@ -53,7 +53,7 @@ Console.WriteLine("\n-- 3. uma copia so, com e sem administrador");
 {
     string Nome() => @"Local\XnomercyApp.Teste." + Guid.NewGuid().ToString("N");
     // Cada "copia" entra numa thread propria: a trava do Windows e' da thread, como e' do processo no app.
-    (Thread T, ManualResetEventSlim Sair, UmaCopia? Copia) Abrir(string nome, bool chamar, double espera, Action? mostrar = null)
+    (Thread T, ManualResetEventSlim Sair, UmaCopia? Copia) Abrir(string nome, bool chamar, double espera, Action<Action>? mostrar = null)
     {
         UmaCopia? c = null;
         var pronta = new ManualResetEventSlim(); var sair = new ManualResetEventSlim();
@@ -71,7 +71,7 @@ Console.WriteLine("\n-- 3. uma copia so, com e sem administrador");
 
     string n1 = Nome();
     var apareceu = new AutoResetEvent(false);
-    var a = Abrir(n1, chamar: true, 0.3, () => apareceu.Set());
+    var a = Abrir(n1, chamar: true, 0.3, _ => apareceu.Set());
     Checar(a.Copia != null, "a primeira copia entra");
     var b = Abrir(n1, chamar: true, 0.3);
     Checar(b.Copia == null, "a segunda desiste");
@@ -99,14 +99,16 @@ Console.WriteLine("\n-- 3. uma copia so, com e sem administrador");
     var adms = new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null);
     using (var t3 = Mutex.OpenExisting(n3 + ".UmaCopia"))
     using (var s3 = EventWaitHandle.OpenExisting(n3 + ".Mostrar"))
+    using (var r3 = AbrirOuNada(n3 + ".Mostrei"))
     {
         var rt = t3.GetAccessControl().GetAccessRules(true, true, typeof(SecurityIdentifier)).Cast<MutexAccessRule>().ToList();
-        var rs = s3.GetAccessControl().GetAccessRules(true, true, typeof(SecurityIdentifier)).Cast<EventWaitHandleAccessRule>().ToList();
+        List<EventWaitHandleAccessRule> Regras(EventWaitHandle? s) => s == null ? new() : s.GetAccessControl().GetAccessRules(true, true, typeof(SecurityIdentifier)).Cast<EventWaitHandleAccessRule>().ToList();
+        var sinais = new[] { Regras(s3), Regras(r3) };
         Checar(rt.Any(r => r.IdentityReference.Equals(nesta) && r.MutexRights.HasFlag(MutexRights.Synchronize | MutexRights.Modify))
-               && rs.Any(r => r.IdentityReference.Equals(nesta) && r.EventWaitHandleRights.HasFlag(EventWaitHandleRights.Synchronize | EventWaitHandleRights.Modify)),
-               "a copia comum alcanca a trava e o sinal de uma copia aberta como administrador");
+               && sinais.All(rs => rs.Any(r => r.IdentityReference.Equals(nesta) && r.EventWaitHandleRights.HasFlag(EventWaitHandleRights.Synchronize | EventWaitHandleRights.Modify))),
+               "a copia comum alcanca a trava e os dois sinais de uma copia aberta como administrador");
         Checar(rt.Any(r => r.IdentityReference.Equals(adms) && r.MutexRights == MutexRights.FullControl)
-               && rs.Any(r => r.IdentityReference.Equals(adms) && r.EventWaitHandleRights == EventWaitHandleRights.FullControl),
+               && sinais.All(rs => rs.Any(r => r.IdentityReference.Equals(adms) && r.EventWaitHandleRights == EventWaitHandleRights.FullControl)),
                "e a de administrador alcanca as da copia comum, mesmo em outra conta");
     }
     f.Sair.Set(); f.T.Join();
@@ -124,7 +126,49 @@ Console.WriteLine("\n-- 3. uma copia so, com e sem administrador");
         g.Sair.Set();
         antiga.ReleaseMutex();
     }
+
+    // Ate a 1.1.15 a segunda copia esperava 15 s mesmo com a janela da primeira ja na tela. Quem
+    // clicasse em Sair nesse tempo via o app voltar sozinho: a segunda assumia (V3-20, 28/12/2026).
+    string n5 = Nome();
+    var h = Abrir(n5, chamar: true, 0.3, apareci => apareci());
+    var relogio = Stopwatch.StartNew();
+    var i5 = Abrir(n5, chamar: true, 3);
+    Checar(i5.Copia == null && relogio.ElapsedMilliseconds < 1500, $"o atalho clicado de novo: a primeira aparece e a segunda desiste na hora ({relogio.ElapsedMilliseconds} ms)");
+    i5.Sair.Set();
+    h.Sair.Set(); h.T.Join();
+    // Varios cliques com a janela demorando a aparecer: os pedidos se juntam, e uma resposta vale pra todos.
+    string n5b = Nome();
+    var h2 = Abrir(n5b, chamar: true, 0.3, apareci => { Thread.Sleep(200); apareci(); });
+    relogio.Restart();
+    var tres = Enumerable.Range(0, 3).Select(_ => Task.Factory.StartNew(() => UmaCopia.Entrar(n5b, true, TimeSpan.FromSeconds(3)) == null, TaskCreationOptions.LongRunning)).ToArray();
+    Checar(Task.WaitAll(tres, 1500) && tres.All(t => t.Result), $"tres cliques seguidos no atalho: as tres copias novas desistem ({relogio.ElapsedMilliseconds} ms)");
+    Task.WaitAll(tres);
+    h2.Sair.Set(); h2.T.Join();
+
+    // Quem esta saindo nao mostra mais a janela, entao nao responde: a nova espera e entra. A
+    // resposta que ela deu a um clique anterior nao pode valer para este.
+    string n6 = Nome();
+    bool saindo = false;
+    var j = Abrir(n6, chamar: true, 0.3, apareci => { if (!saindo) apareci(); });
+    var k = Abrir(n6, chamar: true, 0.5);
+    Checar(k.Copia == null, "preparo: um clique anterior foi respondido");
+    k.Sair.Set();
+    saindo = true;
+    new Thread(() => { Thread.Sleep(400); j.Sair.Set(); }).Start();
+    var l = Abrir(n6, chamar: true, 5);
+    Checar(l.Copia != null, "o app reaberto enquanto o outro ainda esta saindo: espera e abre");
+    l.Sair.Set(); l.T.Join();
+
+    // Na troca de versao a que esta saindo pode ser a 1.1.15, que nao tem a resposta.
+    string n7 = Nome();
+    var naTrava = new ManualResetEventSlim();
+    new Thread(() => { using var m = new Mutex(true, n7 + ".UmaCopia"); naTrava.Set(); Thread.Sleep(400); m.ReleaseMutex(); }).Start();
+    naTrava.Wait();
+    var p = Abrir(n7, chamar: true, 5);
+    Checar(p.Copia != null, "versao anterior terminando de sair: a nova espera por ela");
+    p.Sair.Set(); p.T.Join();
 }
+static EventWaitHandle? AbrirOuNada(string nome) => EventWaitHandle.TryOpenExisting(nome, out var s) ? s : null;
 
 Console.WriteLine("\n-- 4. ligar a captura na janela real");
 var janela = new Thread(() =>

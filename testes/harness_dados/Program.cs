@@ -278,6 +278,13 @@ Console.WriteLine("\n-- 10. no app de verdade (sem abrir: le o que foi compilado
         Checar(dentro.SequenceEqual(new[] { faz }), $"{gancho} faz so' {faz} ({string.Join(", ", dentro)})");
     }
 
+    // Do pedido "apareca" ate a resposta "apareci", que faz a outra copia desistir (V3-20).
+    int aoPedirem = chamadas.FindIndex(m => m.Name == "AoPedirem");
+    var pedido = chamadas.Take(Math.Max(aoPedirem, 0)).LastOrDefault(m => m.Name.Contains("<Main>"));
+    var naTela = pedido == null ? null : Chamadas(pedido).LastOrDefault(m => m.Name.Contains("<Main>"));
+    var passos = naTela == null ? new() : Chamadas(naTela).Select(Nome).Where(x => x is "MainWindow.MostrarJanela" or "Action.Invoke").ToList();
+    Checar(passos.SequenceEqual(new[] { "MainWindow.MostrarJanela", "Action.Invoke" }), $"chamado de novo, o app mostra a janela e SO DEPOIS responde que apareceu ({string.Join(", ", passos)})");
+
     var gravar = typeof(MudancaDosDados).GetMethods(BindingFlags.NonPublic | BindingFlags.Static).SelectMany(Chamadas);
     Checar(gravar.Any(m => m.DeclaringType == typeof(FileStream) && m.Name == "Flush" && m.GetParameters().Length == 1), "cada copia vai para o disco antes de a pasta ganhar o nome (Flush(true)): o PC pode desligar no meio");
 

@@ -16,7 +16,11 @@ public static class Novidades
 {
     public static readonly (string Versao, string[] Itens)[] Notas =
     {
-        // RASCUNHO, ainda não publicada. Se ela sair com outro número, troque aqui também.
+        ("1.1.16", new[]
+        {
+            "Se você abria o app de novo pelo atalho e logo depois clicava em Sair, ele voltava sozinho. Agora, saiu, saiu.",
+            "Ao falar com o site da guild, o app diz qual é a versão dele. Assim a liderança sabe quando ainda tem gente numa versão antiga.",
+        }),
         ("1.1.15", new[]
         {
             "Os seus dados (baús, mapas, lutas e sessões) agora ficam fora da pasta de instalação. A partir desta versão, reinstalar por cima não apaga nada, e desinstalar apaga só o login.",
